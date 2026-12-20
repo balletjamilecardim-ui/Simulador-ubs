@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { DoctorConfig } from '@/types';
 import SplashScreen from '@/SplashScreen';
 import CharacterCreation from '@/CharacterCreation';
-import GameScreen from '@/GameScreen';
+import GameShell from '@/GameShell';
 
 export default function App() {
   const [doctor, setDoctor] = useState<DoctorConfig | null>(null);
@@ -25,7 +25,7 @@ export default function App() {
   }
 
   return (
-    <GameScreen
+    <GameShell
       key={gameKey}
       doctor={doctor}
       onExit={() => setDoctor(null)}

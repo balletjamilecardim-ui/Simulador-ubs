@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import type { NpcId } from '@/types';
+import { useUbsState } from '@/state/useUbsState';
+import { CHRONIC_CASES, logEntry, uid } from '@/state/ubsState';
+import { getCase } from '@/gameData';
+import { Stethoscope, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Award, LogOut, UserRound } from 'lucide-react';
+import GameScreen from '@/GameScreen';
+import OverviewPanel from '@/panels/OverviewPanel';
+import { TeamPanel, FollowUpPanel, TerritoryPanel, CollectiveActionsPanel, RecordsPanel, ProgressPanel } from '@/panels/AreaPanels';
+
+type AreaId = 'atendimentos' | 'equipe' | 'vinculo' | 'territorio' | 'coletivas' | 'registros' | 'progressao' | 'resumo';
+
+const AREAS: { id: AreaId; label: string; icon: typeof Users }[] = [
+  { id: 'atendimentos', label: 'Atendimentos', icon: Stethoscope },
+  { id: 'equipe', label: 'Equipe de saúde', icon: Users },
+  { id: 'vinculo', label: 'Vínculo e acompanhamento', icon: UserRoundCheck },
+  { id: 'territorio', label: 'Território e visitas', icon: MapPin },
+  { id: 'coletivas', label: 'Ações coletivas', icon: Sparkles },
+  { id: 'registros', label: 'Registros', icon: NotebookText },
+  { id: 'progressao', label: 'Progressão e conquistas', icon: Award },
+];
+
+interface Props {
+  doctor: { name: string; gender: 'm' | 'f' };
+  onExit: () => void;
+}
+
+export default function GameShell({ doctor, onExit }: Props) {
+  const [area, setArea] = useState<AreaId>('atendimentos');
+  const [state, update] = useUbsState();
+
+  const handleCaseFinished = (caseId: string, score: number, susConfirmed: boolean) => {
+    const patientName = getCase(caseId).name;
+    update((prev) => ({
+      ...prev,
+      pc: prev.pc + Math.round(score / 20),
+      attendances: [
+        { id: uid(), caseId, patientName, score, susConfirmed, at: new Date().toISOString() },
+        ...prev.attendances,
+      ],
+      // casos crônicos entram em acompanhamento contínuo após o atendimento
+      followUps: CHRONIC_CASES.has(caseId) && !prev.followUps.includes(caseId) ? [...prev.followUps, caseId] : prev.followUps,
+      log: [logEntry('atendimento', `${patientName}: atendimento concluído com pontuação ${score}/100.`), ...prev.log],
+    }));
+  };
+
+  const handleTeamHeard = (npc: NpcId) => {
+    update((prev) =>
+      prev.teamHeard.includes(npc) ? prev : { ...prev, teamHeard: [...prev.teamHeard, npc] },
+    );
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-sky-100 via-teal-50 to-emerald-50">
+      <header className="bg-white/85 px-3 py-2.5 text-slate-700 shadow-md shadow-slate-200/70 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-inner">
+              <UserRound className="h-5 w-5" />
+            </div>
+            <button onClick={() => setArea('resumo')} className="min-w-0 text-left" title="Abrir painel inicial da UBS">
+              <p className="truncate text-sm font-extrabold text-slate-800">{doctor.name}</p>
+              <p className="truncate text-xs font-semibold text-teal-600 hover:text-teal-700">{state.ubsName} — painel da unidade</p>
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-700 ring-1 ring-amber-200">{state.pc} PC</span>
+            <button onClick={onExit} aria-label="Encerrar plantão" className="rounded-2xl bg-slate-100 hover:bg-red-100 hover:text-red-500 text-slate-500 p-2.5 transition shadow-sm">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* navegação principal: 7 áreas */}
+      <nav className="sticky top-0 z-40 bg-white border-b-2 border-slate-100 shadow-sm">
+        <div className="mx-auto flex max-w-6xl overflow-x-auto">
+          {AREAS.map((a) => {
+            const Icon = a.icon;
+            const active = area === a.id;
+            return (
+              <button
+                key={a.id}
+                onClick={() => setArea(a.id)}
+                className={`flex min-w-fit flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-[11px] md:text-sm font-bold transition ${
+                  active ? 'text-teal-600 bg-teal-50 border-b-4 border-teal-400' : 'text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {a.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="flex flex-1 flex-col">
+        {area === 'atendimentos' && (
+          <GameScreen doctor={doctor} onExit={onExit} onCaseFinished={handleCaseFinished} onTeamHeard={handleTeamHeard} embedded />
+        )}
+        {area === 'equipe' && <TeamPanel state={state} update={update} />}
+        {area === 'vinculo' && <FollowUpPanel state={state} update={update} />}
+        {area === 'territorio' && <TerritoryPanel state={state} update={update} />}
+        {area === 'coletivas' && <CollectiveActionsPanel state={state} update={update} />}
+        {area === 'registros' && <RecordsPanel state={state} update={update} />}
+        {area === 'progressao' && <ProgressPanel state={state} update={update} />}
+        {area === 'resumo' && <OverviewPanel state={state} />}
+      </div>
+    </div>
+  );
+}

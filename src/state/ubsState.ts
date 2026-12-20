@@ -1,0 +1,153 @@
+import type { NpcId } from '@/types';
+import { QUEUE } from '@/gameData';
+
+export interface AttendanceRecord {
+  caseId: string;
+  patientName: string;
+  score: number;
+  susConfirmed: boolean;
+  at: string;
+}
+
+export interface VisitRecord {
+  id: string;
+  caseId: string;
+  note: string;
+  at: string;
+}
+
+export interface CollectiveActionRecord {
+  id: string;
+  kind: string;
+  note: string;
+  at: string;
+}
+
+export interface NoteRecord {
+  id: string;
+  text: string;
+  at: string;
+}
+
+export interface PendingRecord {
+  id: string;
+  text: string;
+  resolved: boolean;
+  at: string;
+}
+
+export type ActivityKind = 'atendimento' | 'visita' | 'acao' | 'registro' | 'conquista' | 'pendente';
+
+export interface ActivityEntry {
+  id: string;
+  kind: ActivityKind;
+  text: string;
+  at: string;
+}
+
+// Estado central compartilhado da UBS — persistido em uma única chave do localStorage
+export interface UbsState {
+  ubsName: string;
+  phase: number; // 1..5 (regras de desbloqueio serão definidas depois)
+  pc: number;
+  attendances: AttendanceRecord[];
+  teamHeard: NpcId[];
+  visits: VisitRecord[];
+  collectiveActions: CollectiveActionRecord[];
+  notes: NoteRecord[];
+  pendings: PendingRecord[];
+  followUps: string[]; // caseIds em acompanhamento contínuo
+  achievements: string[];
+  log: ActivityEntry[];
+}
+
+const STORAGE_KEY = 'ubs-central-state-v1';
+
+export const TOTAL_PHASES = 5;
+
+// Casos crônicos que entram em acompanhamento contínuo após o atendimento
+export const CHRONIC_CASES = new Set(['jose', 'raimundo', 'camila']);
+
+export const ACHIEVEMENTS: { id: string; name: string; description: string }[] = [
+  { id: 'primeiro-atendimento', name: 'Primeiro acolhimento', description: 'Conclua seu primeiro atendimento na UBS.' },
+  { id: 'plantao-completo', name: 'Plantão completo', description: 'Atenda todos os pacientes da fila.' },
+  { id: 'equipe-em-sintonia', name: 'Equipe em sintonia', description: 'Registre escuta com a enfermagem, o ACS e a odontologia.' },
+  { id: 'vigilancia-em-dia', name: 'Vigilância em dia', description: 'Conclua uma ficha de notificação.' },
+  { id: 'educador-em-saude', name: 'Educador em saúde', description: 'Realize uma ação coletiva.' },
+];
+
+export function uid(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function logEntry(kind: ActivityKind, text: string): ActivityEntry {
+  return { id: uid(), kind, text, at: new Date().toISOString() };
+}
+
+export function defaultUbsState(): UbsState {
+  return {
+    ubsName: 'UBS Bem Viver',
+    phase: 1,
+    pc: 0,
+    attendances: [],
+    teamHeard: [],
+    visits: [],
+    collectiveActions: [],
+    notes: [],
+    pendings: [],
+    followUps: [],
+    achievements: [],
+    log: [],
+  };
+}
+
+export function loadUbsState(): UbsState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultUbsState();
+    return { ...defaultUbsState(), ...(JSON.parse(raw) as Partial<UbsState>) };
+  } catch {
+    return defaultUbsState();
+  }
+}
+
+export function saveUbsState(state: UbsState) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* armazenamento indisponível: segue em memória */
+  }
+}
+
+// Avalia conquistas sobre o estado e devolve o estado atualizado (com log das novas)
+export function checkAchievements(state: UbsState): UbsState {
+  const attended = new Set(attendedCaseIds(state));
+  const unlocked = new Set(state.achievements);
+  const log = [...state.log];
+  const add = (id: string, cond: boolean) => {
+    if (cond && !unlocked.has(id)) {
+      unlocked.add(id);
+      const def = ACHIEVEMENTS.find((a) => a.id === id);
+      if (def) log.push(logEntry('conquista', `Conquista desbloqueada: ${def.name}.`));
+    }
+  };
+  add('primeiro-atendimento', attended.size >= 1);
+  add('plantao-completo', QUEUE.every((id) => attended.has(id)));
+  add('equipe-em-sintonia', state.teamHeard.length >= 3);
+  add('vigilancia-em-dia', state.attendances.some((a) => a.susConfirmed));
+  add('educador-em-saude', state.collectiveActions.length >= 1);
+  if (unlocked.size === state.achievements.length) return state;
+  return { ...state, achievements: [...unlocked], log };
+}
+
+export function attendedCaseIds(state: UbsState): string[] {
+  return Array.from(new Set(state.attendances.map((a) => a.caseId)));
+}
+
+export type PatientStatus = 'fila' | 'atendido' | 'acompanhamento';
+
+export function patientStatus(state: UbsState, caseId: string): PatientStatus {
+  if (state.followUps.includes(caseId)) return 'acompanhamento';
+  if (attendedCaseIds(state).includes(caseId)) return 'atendido';
+  return 'fila';
+}

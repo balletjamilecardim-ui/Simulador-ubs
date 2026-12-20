@@ -32,6 +32,10 @@ function dirOfStep(from: Pt, to: Pt): Dir {
 interface Props {
   doctor: { name: string; gender: 'm' | 'f' };
   onExit: () => void;
+  // modo embutido: rodando dentro da área "Atendimentos" do shell
+  embedded?: boolean;
+  onCaseFinished?: (caseId: string, score: number, susConfirmed: boolean) => void;
+  onTeamHeard?: (npc: NpcId) => void;
 }
 
 type Phase = 'idle' | 'calling' | 'walking' | 'inConsult' | 'leaving';
@@ -44,7 +48,7 @@ const TEST_RESULTS: Record<string, string> = {
   raimundo: 'Teste Rápido HIV: Não reagente. Baciloscopia e TRM-TB disponíveis no prontuário.',
 };
 
-export default function GameScreen({ doctor, onExit }: Props) {
+export default function GameScreen({ doctor, onExit, embedded = false, onCaseFinished, onTeamHeard }: Props) {
   const [pos, setPos] = useState<Pt>(DOCTOR_START);
   const [dir, setDir] = useState<Dir>('down');
   const [walking, setWalking] = useState(false);
@@ -285,10 +289,11 @@ export default function GameScreen({ doctor, onExit }: Props) {
   currentIdRef.current = currentId;
 
   const finishCase = useCallback(
-    (caseId: string, score: number) => {
+    (caseId: string, score: number, susConfirmed: boolean) => {
       setOpenRecord(null);
       setScores((prev) => ({ ...prev, [caseId]: score }));
       markFinished(caseId);
+      onCaseFinishedRef.current?.(caseId, score, susConfirmed);
       setQueueIdx((q) => Math.max(q, activeQueue.indexOf(caseId) + 1));
       // paciente sai da UBS pela recepção
       setPhase('leaving');
@@ -297,6 +302,11 @@ export default function GameScreen({ doctor, onExit }: Props) {
     },
     [markFinished, showToast, walkPatientTo, activeQueue],
   );
+
+  const onCaseFinishedRef = useRef(onCaseFinished);
+  onCaseFinishedRef.current = onCaseFinished;
+  const onTeamHeardRef = useRef(onTeamHeard);
+  onTeamHeardRef.current = onTeamHeard;
 
   const handleTestResult = useCallback((patientId: string, test: string) => {
     setTestResults((prev) => ({ ...prev, [patientId]: TEST_RESULTS[patientId] ?? 'Resultado não disponível.' }));
@@ -309,7 +319,9 @@ export default function GameScreen({ doctor, onExit }: Props) {
   }, []);
 
   // abre cartões da equipe dentro do prontuário (triagem, ACS, odontologia)
-  const handleTeamBlockOpen = useCallback((_npc: NpcId) => {}, []);
+  const handleTeamBlockOpen = useCallback((npc: NpcId) => {
+    onTeamHeardRef.current?.(npc);
+  }, []);
 
   // proximidade: quem está perto do médico na cena (em %)
   useEffect(() => {
@@ -341,9 +353,10 @@ export default function GameScreen({ doctor, onExit }: Props) {
   queueIdxRef.current = queueIdx;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const currentIdRef = useRef(currentId);
+  currentIdRef.current = currentId;
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-sky-100 via-teal-50 to-emerald-50">
       {/* HUD */}
       <header className="bg-white/85 px-3 py-2.5 text-slate-700 shadow-md shadow-slate-200/70 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -464,6 +477,9 @@ export default function GameScreen({ doctor, onExit }: Props) {
         />
       )}
       {openNpc && <NpcDialog npc={openNpc} onClose={() => setOpenNpc(null)} onTestResult={handleTestResult} testResults={testResults} />}
+
+      {/* botão de sair só existe quando a tela roda sozinha (fora do shell) */}
+      {!embedded && null}
 
       {/* resumo final do plantão */}
       {allDone && (

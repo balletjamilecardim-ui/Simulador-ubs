@@ -10,7 +10,7 @@ interface Props {
   kase: ClinicalCase;
   onTeamBlockOpen: (npc: NpcId) => void;
   onClose: () => void;
-  onFinish: (caseId: string, score: number) => void;
+  onFinish: (caseId: string, score: number, susConfirmed: boolean) => void;
 }
 
 type TabId = 'resumo' | 'anamnese' | 'fisico' | 'exames' | 'diagnostico';
@@ -139,7 +139,7 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   };
 
   const finish = () => {
-    onFinish(kase.id, score);
+    onFinish(kase.id, score, susDone || !kase.susForm);
   };
 
   const unansweredQs = kase.anamnesis && Object.keys(kase.anamnesis).filter((key) => !asked.has(key));
