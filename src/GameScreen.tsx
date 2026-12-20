@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapEntity, NpcId } from '@/types';
 import { NPCS, QUEUE, getCase } from '@/gameData';
+import type { CaseCriteria } from '@/RecordModal';
 import { SEATS, NPC_POS, DOCTOR_START, CADEIRA_PACIENTE, RECEPCAO_PORTA, CORREDOR_CENTRO, MEDICO_PORTA, pctRoom, type Pt } from '@/gameMap';
 import { type Dir } from '@/sprites';
 import { UserRound, CheckCircle2, LogOut, Stethoscope, Lock } from 'lucide-react';
@@ -34,7 +35,7 @@ interface Props {
   onExit: () => void;
   // modo embutido: rodando dentro da área "Atendimentos" do shell
   embedded?: boolean;
-  onCaseFinished?: (caseId: string, score: number, susConfirmed: boolean) => void;
+  onCaseFinished?: (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => void;
   onTeamHeard?: (npc: NpcId) => void;
 }
 
@@ -289,11 +290,11 @@ export default function GameScreen({ doctor, onExit, embedded = false, onCaseFin
   currentIdRef.current = currentId;
 
   const finishCase = useCallback(
-    (caseId: string, score: number, susConfirmed: boolean) => {
+    (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => {
       setOpenRecord(null);
       setScores((prev) => ({ ...prev, [caseId]: score }));
       markFinished(caseId);
-      onCaseFinishedRef.current?.(caseId, score, susConfirmed);
+      onCaseFinishedRef.current?.(caseId, score, susConfirmed, criteria);
       setQueueIdx((q) => Math.max(q, activeQueue.indexOf(caseId) + 1));
       // paciente sai da UBS pela recepção
       setPhase('leaving');

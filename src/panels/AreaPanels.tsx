@@ -56,6 +56,20 @@ export function TeamPanel({ state }: PanelProps) {
           ))}
         </div>
       </PanelShell>
+      <PanelShell icon={ClipboardList} title="Tarefas da equipe (geradas nos atendimentos)">
+        {state.teamTasks.length === 0 ? (
+          <Empty text="Nenhuma tarefa ainda. Ao finalizar atendimentos, tarefas para a enfermagem, ACS e rede aparecem aqui." />
+        ) : (
+          <div className="space-y-1.5">
+            {state.teamTasks.map((t) => (
+              <div key={t.id} className="rounded-xl bg-teal-50 px-3.5 py-2.5 text-sm text-teal-900 ring-1 ring-teal-100">
+                <CheckCircle2 className="mr-1.5 inline h-3.5 w-3.5 text-teal-500" />
+                <strong>{t.patientName.split(' ')[0]}:</strong> {t.text}
+              </div>
+            ))}
+          </div>
+        )}
+      </PanelShell>
     </div>
   );
 }

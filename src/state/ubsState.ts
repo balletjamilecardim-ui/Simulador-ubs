@@ -7,6 +7,14 @@ export interface AttendanceRecord {
   patientName: string;
   score: number;
   susConfirmed: boolean;
+  // avaliação por 5 critérios (0-100 cada)
+  criteria?: {
+    anamnese: number;
+    exameFisico: number;
+    raciocinio: number;
+    conduta: number;
+    orientacoes: number;
+  };
   at: string;
 }
 
@@ -58,6 +66,7 @@ export interface UbsState {
   notes: NoteRecord[];
   pendings: PendingRecord[];
   followUps: string[]; // caseIds em acompanhamento contínuo
+  teamTasks: { id: string; caseId: string; patientName: string; text: string; at: string }[]; // tarefas geradas para outros profissionais
   achievements: string[];
   log: ActivityEntry[];
 }
@@ -97,6 +106,7 @@ export function defaultUbsState(): UbsState {
     notes: [],
     pendings: [],
     followUps: [],
+    teamTasks: [],
     achievements: [],
     log: [],
   };

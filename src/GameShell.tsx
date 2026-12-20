@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { NpcId } from '@/types';
+import type { CaseCriteria } from '@/RecordModal';
 import { useUbsState } from '@/state/useUbsState';
 import { CHRONIC_CASES, logEntry, uid } from '@/state/ubsState';
 import { getCase } from '@/gameData';
@@ -29,19 +30,44 @@ export default function GameShell({ doctor, onExit }: Props) {
   const [area, setArea] = useState<AreaId>('atendimentos');
   const [state, update] = useUbsState();
 
-  const handleCaseFinished = (caseId: string, score: number, susConfirmed: boolean) => {
-    const patientName = getCase(caseId).name;
-    update((prev) => ({
-      ...prev,
-      pc: prev.pc + Math.round(score / 20),
-      attendances: [
-        { id: uid(), caseId, patientName, score, susConfirmed, at: new Date().toISOString() },
-        ...prev.attendances,
-      ],
-      // casos crônicos entram em acompanhamento contínuo após o atendimento
-      followUps: CHRONIC_CASES.has(caseId) && !prev.followUps.includes(caseId) ? [...prev.followUps, caseId] : prev.followUps,
-      log: [logEntry('atendimento', `${patientName}: atendimento concluído com pontuação ${score}/100.`), ...prev.log],
-    }));
+  const handleCaseFinished = (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => {
+    const kase = getCase(caseId);
+    const patientName = kase.name;
+    const now = new Date().toISOString();
+    update((prev) => {
+      const log = [...prev.log];
+      const pendings = [...prev.pendings];
+      const teamTasks = [...prev.teamTasks];
+
+      // necessidades de retorno (crônicos ou casos com followUp definido)
+      const needsFollowUp = (CHRONIC_CASES.has(caseId) || kase.needsReturn === true) && !prev.followUps.includes(caseId);
+      if (needsFollowUp && kase.followUp) {
+        pendings.unshift({ id: uid(), text: `Retorno de ${patientName.split(' ')[0]}: ${kase.followUp}`, resolved: false, at: now });
+        log.unshift(logEntry('pendente', `Necessidade de retorno registrada para ${patientName.split(' ')[0]}.`));
+      }
+
+      // tarefas para outros profissionais da equipe
+      for (const task of kase.teamTasks ?? []) {
+        teamTasks.unshift({ id: uid(), caseId, patientName, text: task, at: now });
+        log.unshift(logEntry('registro', `Tarefa de equipe: ${task}.`));
+      }
+
+      log.unshift(logEntry('atendimento', `${patientName}: atendimento concluído com pontuação ${score}/100.`));
+
+      return {
+        ...prev,
+        // PC conforme a qualidade das decisões (até 5 por atendimento impecável)
+        pc: prev.pc + Math.round(score / 20),
+        attendances: [
+          { id: uid(), caseId, patientName, score, susConfirmed, criteria, at: now },
+          ...prev.attendances,
+        ],
+        followUps: needsFollowUp ? [...prev.followUps, caseId] : prev.followUps,
+        teamTasks,
+        pendings,
+        log,
+      };
+    });
   };
 
   const handleTeamHeard = (npc: NpcId) => {

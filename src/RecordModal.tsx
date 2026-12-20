@@ -3,7 +3,7 @@ import type { ClinicalCase, NpcId } from '@/types';
 import { ANAMNESIS_CATEGORIES, MICROAREAS, NO_ANSWERS, PHYSICAL_SYSTEMS } from '@/types';
 import {
   ClipboardList, Stethoscope, FlaskConical, FileCheck2, CheckCircle2, XCircle,
-  Activity, Info, Search, MapPin, HeartPulse, FileText, Award, X, ShieldCheck, Smile,
+  Activity, Info, Search, MapPin, HeartPulse, FileText, Award, X, ShieldCheck, Smile, MessageCircleHeart,
 } from 'lucide-react';
 
 interface Props {
@@ -13,7 +13,15 @@ interface Props {
   onFinish: (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => void;
 }
 
-type TabId = 'resumo' | 'anamnese' | 'fisico' | 'exames' | 'diagnostico';
+export interface CaseCriteria {
+  anamnese: number;
+  exameFisico: number;
+  raciocinio: number;
+  conduta: number;
+  orientacoes: number;
+}
+
+type TabId = 'resumo' | 'anamnese' | 'fisico' | 'exames' | 'diagnostico' | 'orientacoes';
 
 const TABS: { id: TabId; label: string; icon: typeof ClipboardList }[] = [
   { id: 'resumo', label: 'Resumo & Território', icon: FileText },
@@ -21,16 +29,8 @@ const TABS: { id: TabId; label: string; icon: typeof ClipboardList }[] = [
   { id: 'fisico', label: 'Exame Físico', icon: Stethoscope },
   { id: 'exames', label: 'Exames da UBS', icon: FlaskConical },
   { id: 'diagnostico', label: 'Diagnóstico e Conduta', icon: FileCheck2 },
+  { id: 'orientacoes', label: 'Orientações', icon: MessageCircleHeart },
 ];
-
-// Critérios da avaliação final (Etapa 2)
-export interface CaseCriteria {
-  anamnese: number;      // % de perguntas-chave feitas (ponderado, penaliza excesso)
-  exameFisico: number;   // % de sistemas pertinentes examinados
-  raciocinio: number;    // acerto no diagnóstico (tentativas)
-  conduta: number;       // acerto na conduta
-  orientacoes: number;   // acerto nas orientações ao paciente
-}
 
 function ScoreBadge({ score }: { score: number }) {
   const tone =
@@ -56,7 +56,6 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   const [openCats, setOpenCats] = useState<Set<number>>(new Set());
   const [diagPick, setDiagPick] = useState<number | null>(null);
   const [condPick, setCondPick] = useState<number | null>(null);
-  const [orientPick, setOrientPick] = useState<number | null>(null);
   const [susDone, setSusDone] = useState(false);
   const [fichaForm, setFichaForm] = useState({ tipo: '', agravo: '', prazo: '', criterio: '', local: '', acao: '' });
 
@@ -78,6 +77,7 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   };
   const [diagTries, setDiagTries] = useState(0);
   const MAX_TRIES = 3;
+  const [orientPick, setOrientPick] = useState<number | null>(null);
 
   const done = diagPick !== null && condPick !== null;
   const correctAll = done && kase.diagnosis[diagPick!].correct && kase.conduct[condPick!].correct;
@@ -132,6 +132,40 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   const fichaCompleta = Object.values(fichaForm).every((v) => v !== '');
 
   const correctIdx = kase.diagnosis.findIndex((d) => d.correct);
+  const correctOrientation = kase.orientation.find((o) => o.correct);
+
+  const evaluate = () => {
+    const keyIds = kase.keyPhysical ?? [];
+    const keyExamined = keyIds.filter((id) => examined.has(id)).length;
+    const totalQs = Object.keys(kase.anamnesis).length;
+    const answered = Object.keys(kase.anamnesis).filter((key) => asked.has(key)).length;
+    // sem prêmio por excesso: só o que o caso responde conta; exames fora dos pertinentes não somam
+    const criteria: CaseCriteria = {
+      anamnese: totalQs === 0 ? 100 : Math.round((answered / totalQs) * 100),
+      exameFisico: keyIds.length === 0 ? 100 : Math.round((keyExamined / keyIds.length) * 100),
+      raciocinio: diagPick !== null && kase.diagnosis[diagPick].correct ? 100 : 0,
+      conduta: condPick !== null && kase.conduct[condPick].correct ? 100 : 0,
+      orientacoes: orientPick !== null && kase.orientation[orientPick].correct ? 100 : 0,
+    };
+    const finalScore = Math.round(
+      criteria.anamnese * 0.25 +
+      criteria.exameFisico * 0.2 +
+      criteria.raciocinio * 0.25 +
+      criteria.conduta * 0.2 +
+      criteria.orientacoes * 0.1,
+    );
+    return { criteria, finalScore };
+  };
+
+  const finish = () => {
+    const { criteria, finalScore } = evaluate();
+    onFinish(kase.id, finalScore, susDone || !kase.susForm, criteria);
+  };
+
+  const unansweredQs = kase.anamnesis && Object.keys(kase.anamnesis).filter((key) => !asked.has(key));
+  const unexamined = PHYSICAL_SYSTEMS.filter((s) => !examined.has(s.id));
+  const correctConduct = kase.conduct.find((c) => c.correct);
+  const diseaseExplain = kase.diagnosis.find((d) => d.correct)?.feedback ?? '';
 
   const pickDiagnosis = (i: number) => {
     if (diagResolved) return;
@@ -148,33 +182,16 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
     }
   };
 
-  const finish = () => {
-    const totalQs = kase.anamnesis ? Object.keys(kase.anamnesis).length : 0;
-    const keyFound = Object.keys(kase.anamnesis).filter((key) => asked.has(key)).length;
-    const keyIds = kase.keyPhysical ?? [];
-    const keyExamined = keyIds.filter((id) => examined.has(id)).length;
-    const criteria: CaseCriteria = {
-      // anamnese: achados-chave encontrados, penalizando excesso de perguntas além dos achados
-      anamnese: totalQs === 0 ? 100 : Math.max(0, Math.round((keyFound / totalQs) * 100 - Math.max(0, asked.size - totalQs) * 2)),
-      exameFisico: keyIds.length === 0 ? 100 : Math.round((keyExamined / keyIds.length) * 100),
-      raciocinio: diagPick !== null && kase.diagnosis[diagPick].correct ? (diagTries === 0 ? 100 : 70) : diagFailed ? 0 : 40,
-      conduta: condPick !== null && kase.conduct[condPick].correct ? 100 : 0,
-      orientacoes: orientPick !== null && kase.orientation[orientPick].correct ? 100 : 0,
-    };
-    const finalScore = Math.round(
-      criteria.anamnese * 0.25 +
-      criteria.exameFisico * 0.2 +
-      criteria.raciocinio * 0.25 +
-      criteria.conduta * 0.2 +
-      criteria.orientacoes * 0.1,
-    );
-    onFinish(kase.id, finalScore, susDone || !kase.susForm, criteria);
-  };
-
-  const unansweredQs = kase.anamnesis && Object.keys(kase.anamnesis).filter((key) => !asked.has(key));
-  const unexamined = PHYSICAL_SYSTEMS.filter((s) => !examined.has(s.id));
-  const correctConduct = kase.conduct.find((c) => c.correct);
-  const diseaseExplain = kase.diagnosis.find((d) => d.correct)?.feedback ?? '';
+  // avaliação exibida na tela final (mesma usada no finish)
+  const finalEval = done && orientPick !== null ? evaluate() : null;
+  const caseFullyDone = finalEval !== null;
+  const CRITERION_LABELS: { key: keyof CaseCriteria; label: string }[] = [
+    { key: 'anamnese', label: 'Anamnese' },
+    { key: 'exameFisico', label: 'Exame físico' },
+    { key: 'raciocinio', label: 'Raciocínio clínico' },
+    { key: 'conduta', label: 'Conduta' },
+    { key: 'orientacoes', label: 'Orientações ao paciente' },
+  ];
 
   const findingOf = (sysId: number) => kase.physical[sysId] ?? 'Sem alterações.';
 
@@ -573,7 +590,59 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
                 )}
               </div>
 
-              {/* FICHA DE NOTIFICAÇÃO / VIGILÂNCIA (6 campos enxutos) */}
+              {done && (
+                <p className="rounded-2xl bg-teal-50 p-3.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200">
+                  Diagnóstico e conduta registrados. Vá para a aba <strong>Orientações</strong> para conversar com o(a) paciente e finalizar o atendimento.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ORIENTAÇÕES AO PACIENTE + AVALIAÇÃO FINAL */}
+          {tab === 'orientacoes' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-extrabold text-slate-800 mb-1">Orientações ao(à) paciente:</h3>
+                <p className="mb-3 text-sm text-slate-500">
+                  Última etapa da consulta: o que você vai explicar para {kase.name.split(' ')[0]} levar para casa?
+                </p>
+                {diagPick === null || condPick === null ? (
+                  <p className="rounded-2xl bg-slate-100 p-3 text-sm font-bold text-slate-500 ring-1 ring-slate-200">
+                    Feche o diagnóstico e a conduta na aba anterior para liberar as orientações.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {kase.orientation.map((o, i) => {
+                      const picked = orientPick === i;
+                      const show = orientPick !== null;
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => setOrientPick(i)}
+                          disabled={orientPick !== null}
+                          className={`w-full rounded-2xl border-2 px-4 py-3 text-left text-sm transition ${
+                            show
+                              ? o.correct ? 'border-emerald-300 bg-emerald-50' : picked ? 'border-rose-300 bg-rose-50' : 'border-slate-100 bg-white opacity-50'
+                              : 'border-slate-200 bg-white hover:border-teal-300 hover:shadow-sm'
+                          }`}
+                        >
+                          <span className="font-bold">{o.text}</span>
+                          {show && (o.correct
+                            ? <span className="ml-2 inline text-emerald-500"><CheckCircle2 className="inline h-4 w-4" /></span>
+                            : picked ? <span className="ml-2 inline text-rose-500"><XCircle className="inline h-4 w-4" /></span> : null)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {orientPick !== null && (
+                  <p className={`mt-2 rounded-2xl p-3.5 text-sm ${kase.orientation[orientPick].correct ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-900 ring-1 ring-rose-200'}`}>
+                    {kase.orientation[orientPick].feedback}
+                  </p>
+                )}
+              </div>
+
+              {/* FICHA SUS (se pendente, aparece aqui também) */}
               {done && kase.susForm && !susDone && (
                 <div className="rounded-3xl bg-white p-5 ring-2 ring-teal-300 shadow-sm">
                   <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600 mb-3 flex items-center gap-1.5">
@@ -637,16 +706,16 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
                 </p>
               )}
 
-              {done && (
+              {caseFullyDone && finalEval && (
                 <div className={`rounded-3xl p-5 ${correctAll ? 'bg-emerald-50 ring-2 ring-emerald-200' : 'bg-amber-50 ring-2 ring-amber-200'}`}>
                   <p className="font-extrabold text-slate-700">
                     {correctAll
-                      ? 'Atendimento concluído! Diagnóstico e conduta corretos.'
-                      : 'Atendimento registrado. Revise o caso e a explicação clínica acima.'}
+                      ? 'Atendimento concluído! Diagnóstico, conduta e orientações adequados.'
+                      : 'Atendimento registrado. Revise o caso e a explicação clínica abaixo.'}
                   </p>
                   <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
                     <Award className="h-5 w-5 text-amber-500" />
-                    <span className="text-sm font-extrabold text-slate-700">Pontuação final do atendimento: {score}/100</span>
+                    <span className="text-sm font-extrabold text-slate-700">Pontuação final do atendimento: {finalEval.finalScore}/100</span>
                   </div>
                   <button
                     onClick={finish}
@@ -655,12 +724,40 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
                     Encerrar atendimento
                   </button>
 
+                  {/* Avaliação pelos 5 critérios */}
+                  <div className="mt-4 space-y-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+                    <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600">Avaliação do atendimento</p>
+                    {CRITERION_LABELS.map(({ key, label }) => {
+                      const v = finalEval.criteria[key];
+                      const tone = v >= 80 ? 'bg-emerald-400' : v >= 50 ? 'bg-amber-400' : 'bg-rose-400';
+                      return (
+                        <div key={key}>
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                            <span>{label}</span>
+                            <span className="tabular-nums">{v}%</span>
+                          </div>
+                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div className={`h-full rounded-full ${tone} transition-all duration-500`} style={{ width: `${v}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
                   {/* Tela final do caso: aprendizado e lacunas */}
                   <div className="mt-4 space-y-2.5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
                     <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600">Sobre esta doença</p>
                     <p className="text-sm text-slate-600 leading-relaxed">{diseaseExplain}</p>
                     <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600 pt-1">Resumo da conduta adequada</p>
                     <p className="text-sm text-slate-600 leading-relaxed">{correctConduct?.feedback}</p>
+                    <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600 pt-1">Orientação adequada</p>
+                    <p className="text-sm text-slate-600 leading-relaxed">{correctOrientation?.feedback}</p>
+                    {kase.followUp && (
+                      <>
+                        <p className="text-xs font-extrabold uppercase tracking-wide text-teal-600 pt-1">Acompanhamento deste caso</p>
+                        <p className="text-sm text-slate-600 leading-relaxed">{kase.followUp}</p>
+                      </>
+                    )}
                     {(unansweredQs.length > 0 || unexamined.length > 0) && (
                       <>
                         <p className="text-xs font-extrabold uppercase tracking-wide text-amber-600 pt-1">O que faltou explorar neste caso</p>
