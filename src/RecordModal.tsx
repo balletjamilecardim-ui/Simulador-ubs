@@ -10,7 +10,7 @@ interface Props {
   kase: ClinicalCase;
   onTeamBlockOpen: (npc: NpcId) => void;
   onClose: () => void;
-  onFinish: (caseId: string, score: number, susConfirmed: boolean) => void;
+  onFinish: (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => void;
 }
 
 type TabId = 'resumo' | 'anamnese' | 'fisico' | 'exames' | 'diagnostico';
@@ -22,6 +22,15 @@ const TABS: { id: TabId; label: string; icon: typeof ClipboardList }[] = [
   { id: 'exames', label: 'Exames da UBS', icon: FlaskConical },
   { id: 'diagnostico', label: 'Diagnóstico e Conduta', icon: FileCheck2 },
 ];
+
+// Critérios da avaliação final (Etapa 2)
+export interface CaseCriteria {
+  anamnese: number;      // % de perguntas-chave feitas (ponderado, penaliza excesso)
+  exameFisico: number;   // % de sistemas pertinentes examinados
+  raciocinio: number;    // acerto no diagnóstico (tentativas)
+  conduta: number;       // acerto na conduta
+  orientacoes: number;   // acerto nas orientações ao paciente
+}
 
 function ScoreBadge({ score }: { score: number }) {
   const tone =
@@ -47,6 +56,7 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   const [openCats, setOpenCats] = useState<Set<number>>(new Set());
   const [diagPick, setDiagPick] = useState<number | null>(null);
   const [condPick, setCondPick] = useState<number | null>(null);
+  const [orientPick, setOrientPick] = useState<number | null>(null);
   const [susDone, setSusDone] = useState(false);
   const [fichaForm, setFichaForm] = useState({ tipo: '', agravo: '', prazo: '', criterio: '', local: '', acao: '' });
 
@@ -139,7 +149,26 @@ export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }
   };
 
   const finish = () => {
-    onFinish(kase.id, score, susDone || !kase.susForm);
+    const totalQs = kase.anamnesis ? Object.keys(kase.anamnesis).length : 0;
+    const keyFound = Object.keys(kase.anamnesis).filter((key) => asked.has(key)).length;
+    const keyIds = kase.keyPhysical ?? [];
+    const keyExamined = keyIds.filter((id) => examined.has(id)).length;
+    const criteria: CaseCriteria = {
+      // anamnese: achados-chave encontrados, penalizando excesso de perguntas além dos achados
+      anamnese: totalQs === 0 ? 100 : Math.max(0, Math.round((keyFound / totalQs) * 100 - Math.max(0, asked.size - totalQs) * 2)),
+      exameFisico: keyIds.length === 0 ? 100 : Math.round((keyExamined / keyIds.length) * 100),
+      raciocinio: diagPick !== null && kase.diagnosis[diagPick].correct ? (diagTries === 0 ? 100 : 70) : diagFailed ? 0 : 40,
+      conduta: condPick !== null && kase.conduct[condPick].correct ? 100 : 0,
+      orientacoes: orientPick !== null && kase.orientation[orientPick].correct ? 100 : 0,
+    };
+    const finalScore = Math.round(
+      criteria.anamnese * 0.25 +
+      criteria.exameFisico * 0.2 +
+      criteria.raciocinio * 0.25 +
+      criteria.conduta * 0.2 +
+      criteria.orientacoes * 0.1,
+    );
+    onFinish(kase.id, finalScore, susDone || !kase.susForm, criteria);
   };
 
   const unansweredQs = kase.anamnesis && Object.keys(kase.anamnesis).filter((key) => !asked.has(key));

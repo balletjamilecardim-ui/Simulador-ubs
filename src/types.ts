@@ -72,6 +72,14 @@ export interface ClinicalCase {
   // Diagnóstico e conduta
   diagnosis: Choice[];
   conduct: Choice[];
+  // Orientações ao paciente (etapa final da consulta, uma opção correta)
+  orientation: Choice[];
+  // Sistemas do exame físico pertinentes ao caso (ids 1..8)
+  keyPhysical: number[];
+  // Necessidades após o atendimento
+  needsReturn?: boolean;
+  followUp?: string;
+  teamTasks?: string[];
   susForm?: SusForm;
   // Respostas por pergunta individual (chave: "categoriaId:pergunta", valor: resposta)
   anamnesis: Record<string, string>;

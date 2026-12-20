@@ -67,6 +67,15 @@ export const CASES: ClinicalCase[] = [
       7: 'Sem déficits focais: pupilas isocóricas, fala normal, força preservada.',
       8: 'Pele íntegra, sem exantema. Enchimento capilar < 2s. Sem edema.',
     }),
+    orientation: [
+      { text: 'Explicar que a pressão subiu por ter parado os remédios, reforçar uso diário mesmo sem sintomas e sinal de alarme para buscar atendimento imediato', correct: true, feedback: 'Correto! Adesão é a chave: entender a causa, retomar o uso diário e reconhecer sinais de alarme.' },
+      { text: 'Orientar apenas a voltar quando sentir a pressão alta de novo', feedback: 'Incorreto. Espera passiva: sem entender a causa, ele vai parar os remédios de novo.' },
+      { text: 'Recomendar apenas dieta sem sal e dispensar', feedback: 'Incorreto. Dieta isolada não substitui a medicação contínua nem a organização da caixa de remédios.' },
+    ],
+    keyPhysical: [1, 2, 3, 7],
+    needsReturn: true,
+    followUp: 'Retorno em 7 dias para reavaliar PA e adesão; incluir no grupo de hipertensos da UBS.',
+    teamTasks: ['ACS Dona Nazaré: organizar caixa de remédios e visita domiciliar para adesão', 'Enf. Paula: aferir PA nas próximas consultas de enfermagem'],
   },
   {
     id: 'lucas',
@@ -95,6 +104,16 @@ export const CASES: ClinicalCase[] = [
       { text: 'Prescrever ibuprofeno para a mialgia, que é mais eficaz', feedback: 'Incorreto e perigoso! AINEs são contraindicados na dengue pelo risco de hemorragia.' },
       { text: 'Solicitar sorologia para HIV e encaminhar ao reumatologista', feedback: 'Incorreto. O quadro + NS1 positivo + surto fecham o diagnóstico.' },
     ],
+
+    orientation: [
+      { text: 'Explicar os sinais de alarme da dengue (dor abdominal intensa, sangramento, vômitos persistentes, sonolência) e quando retornar urgentemente', correct: true, feedback: 'Correto! Orientação de sinais de alarme é o que protege o paciente na fase crítica.' },
+      { text: 'Orientar apenas repouso e hidratação sem explicar sinais de alarme', feedback: 'Incorreto. Sem reconhecer sinais de alarme, ele não volta na hora certa.' },
+      { text: 'Recomendar retornar em 30 dias para controle', feedback: 'Incorreto. A fase crítica da dengue é justamente quando a febre cai — o retorno deve ser imediato se piorar.' },
+    ],
+    keyPhysical: [1, 8],
+    needsReturn: false,
+    teamTasks: ['ACS Marcos Vinícius: busca ativa de casos febris na rua e mutirão de limpeza'],
+
     susForm: {
       title: 'Ficha SUS — Dengue (vigilância epidemiológica)',
       checkboxes: [
@@ -159,6 +178,14 @@ export const CASES: ClinicalCase[] = [
       { text: 'Internar para antibioticoterapia venosa e exames de imagem', feedback: 'Incorreto. Paciente estável, afebril, sem sinais de alarme.' },
       { text: 'Só orientar hidratação e retornar se piorar, sem antibiótico', feedback: 'Incorreto. Cistite bacteriana com nitrito positivo requer antibiótico.' },
     ],
+    orientation: [
+      { text: 'Explicar a importância de hidratação abundante, não segurar a urina e higiene correta para prevenir novas ITUs', correct: true, feedback: 'Correto! Prevenção de recorrência é o foco na cistite não complicada.' },
+      { text: 'Orientar apenas a tomar o antibiótico e voltar se piorar', feedback: 'Incorreto. Sem prevenção, as ITUs de repetição continuam.' },
+      { text: 'Recomendar evitar sair de casa para não segurar a urina no trabalho', feedback: 'Incorreto. Restrição desnecessária; o foco é pausas para urinar e hidratação no trabalho.' },
+    ],
+    keyPhysical: [1, 5, 6],
+    teamTasks: ['ACS Marcos Vinícius: acionar vigilância sobre qualidade da água na Vila Nova'],
+
     susForm: {
       title: 'Ficha SUS — ITU de repetição (atenção territorial)',
       checkboxes: [
@@ -224,6 +251,16 @@ export const CASES: ClinicalCase[] = [
       { text: 'Prescrever benzodiazepínico de uso contínuo por 6 meses', feedback: 'Incorreto. Uso contínuo causa dependência. A base é acolhimento + rede + psicoterapia.' },
       { text: 'Só orientar exercícios de respiração e agendar retorno em 3 meses', feedback: 'Incorreto. Há risco social ativo — a rede de proteção deve ser acionada agora.' },
     ],
+    orientation: [
+      { text: 'Explicar a relação entre os sintomas e a situação de violência, combinar plano de segurança e contatos da rede em caso de crise', correct: true, feedback: 'Correto! Plano de segurança + rede acessível = proteção real no território.' },
+      { text: 'Orientar apenas técnicas de respiração para controlar a ansiedade', feedback: 'Incorreto. Subestima o risco social ativo: a rede de proteção precisa ser acionada.' },
+      { text: 'Recomendar afastar-se do trabalho por 30 dias', feedback: 'Incorreto. Afastamento não resolve a exposição à violência no território.' },
+    ],
+    keyPhysical: [1, 3, 7],
+    needsReturn: true,
+    followUp: 'Retorno em 15 dias com plano terapêutico; acompanhamento conjunto com CAPS/CRAS.',
+    teamTasks: ['ACS Rosângela: acompanhamento domiciliar semanal e apoio ao plano de segurança', 'eMulti/CAPS: matriciamento do caso'],
+
     susForm: {
       title: 'Ficha SUS — Notificação de Violência Interpessoal',
       checkboxes: [
@@ -288,6 +325,16 @@ export const CASES: ClinicalCase[] = [
       { text: 'Prescrever antibiótico para pneumonia e reavaliar em 1 semana', feedback: 'Incorreto. Perde-se tempo precioso: TB exige tratamento imediato, especialmente com o neto de 4 anos em casa.' },
       { text: 'Solicitar apenas TC de tórax e aguardar para iniciar tratamento', feedback: 'Incorreto. O diagnóstico já está confirmado. Aguardar mantém a transmissão na casa.' },
     ],
+    orientation: [
+      { text: 'Explicar que a TB tem cura, a importância de não interromper o tratamento e que a tosse melhora nas primeiras semanas', correct: true, feedback: 'Correto! Adesão ao RIPE é decisiva: tratar até o fim evita recaída e resistência.' },
+      { text: 'Orientar apenas afastamento do trabalho por 6 meses', feedback: 'Incorreto. Afastamento prolongado desnecessário; após início do tratamento e melhora clínica, revisar.' },
+      { text: 'Recomendar apenas que os familiares evitem contato até passar a tosse', feedback: 'Incorreto. Isolamento não substitui investigação de contatos e TDO.' },
+    ],
+    keyPhysical: [1, 2, 4],
+    needsReturn: true,
+    followUp: 'Retorno quinzenal para TDO e controle de contatos; acompanhamento até alta do RIPE.',
+    teamTasks: ['ACS Rosângela: TDO quinzenal e investigação dos 5 contatos (neto de 4 anos prioritário)', 'Enf. Paula: acompanhamento de efeitos adversos do RIPE'],
+
     susForm: {
       title: 'Ficha SUS — Tuberculose (vigilância + TDO)',
       checkboxes: [
