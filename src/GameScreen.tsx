@@ -353,12 +353,12 @@ export default function GameScreen({ doctor, onExit, embedded = false, onCaseFin
   queueIdxRef.current = queueIdx;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const currentIdRef = useRef(currentId);
-  currentIdRef.current = currentId;
 
   return (
-      {/* HUD */}
-      <header className="bg-white/85 px-3 py-2.5 text-slate-700 shadow-md shadow-slate-200/70 backdrop-blur">
+    <div className={`flex ${embedded ? 'flex-1' : 'min-h-screen'} flex-col bg-gradient-to-b from-sky-100 via-teal-50 to-emerald-50`}>
+      {/* HUD (só quando roda sozinha, fora do shell) */}
+      {!embedded && (
+        <header className="bg-white/85 px-3 py-2.5 text-slate-700 shadow-md shadow-slate-200/70 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-inner">
@@ -377,6 +377,7 @@ export default function GameScreen({ doctor, onExit, embedded = false, onCaseFin
           </div>
         </div>
       </header>
+      )}
 
       {/* mapa com cenários isométricos e personagens posicionados em % */}
       <main className="flex flex-1 flex-col items-center justify-center p-2">
@@ -477,9 +478,6 @@ export default function GameScreen({ doctor, onExit, embedded = false, onCaseFin
         />
       )}
       {openNpc && <NpcDialog npc={openNpc} onClose={() => setOpenNpc(null)} onTestResult={handleTestResult} testResults={testResults} />}
-
-      {/* botão de sair só existe quando a tela roda sozinha (fora do shell) */}
-      {!embedded && null}
 
       {/* resumo final do plantão */}
       {allDone && (

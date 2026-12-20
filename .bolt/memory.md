@@ -3,28 +3,33 @@
 ## Product intent & audience
 
 - "Simulador UBS": 2D educational game simulating a primary-care (APS/UBS) doctor's clinical workflow in Brazil, for training in anamnesis, physical exam, diagnosis, and conduta.
-- Recently stripped to a clinical-only core: all progress/indicators/management layers removed per user request (phases, XP, medals, stock/RENAME, bond/team meters, SUS form counter, ICSAPs, collective actions, PAM, home visits as mechanics, team meetings, monthly closing, localStorage progress persistence).
-- Core loop preserved: splash "Missão APS" + character creation → reception (5 patients, "Pacientes" tab) → patient walks to office (well-framed, name above head) → clinical record → 100-point case scoring → diagnosis search (max 3 attempts) → conduta → lean notification form (when applicable) → educational end screen (disease explanation, conduta, what was missed, suggestions) → next patient. Completed patients are just marked as attended; no case re-entry mechanics.
+- History is mixed: user first requested stripping to a clinical-only core (removing phases, XP, medals, stock, meters, etc.), but a later turn reintroduced and implemented a broader management layer around the game. The latest state (authoritative) includes the management shell again.
+- Current architecture: `GameShell.tsx` provides 7-area tab navigation (Atendimentos, Equipe de saúde, Vínculo e acompanhamento, Território e visitas, Ações coletivas, Registros, Progressão e conquistas). The "Atendimentos" tab embeds the unchanged clinical game (map, reception, prontuário).
+- Clinical core loop: splash "Missão APS" + character creation → reception (5 patients) → patient walks to office → clinical record (14 anamnesis categories, 8 physical exam systems) → 100-point case scoring → diagnosis search (max 3 attempts) → conduta → conditional lean notification form → educational end screen (disease explanation, conduta, missed items, suggestions) → next patient. Attended patients are just marked "resolvido".
 
 ## Brand personality & voice
 
 - Educational, friendly, cartoon tone (Cartoon 2D visual style).
-- Educational end screens use accessible explanatory language.
+- End screens and panels use accessible, plain explanatory language in pt-BR.
 
 ## Visual design & UX direction
 
-- Cartoon 2D style throughout; character creation for doctor name/appearance (persisted in localStorage — acceptable).
-- HUD intentionally minimal: no resource meters or management buttons.
-- In-game navigation: reception with patient list tab, patient movement/offset into consultório, in-record tabs/sections for 14 anamnesis categories and 8 physical exam systems, UBS exams, diagnosis attempts, conduta selection, notification form.
+- Cartoon 2D style; character creation for doctor name/appearance.
+- Fixed top tab bar for the 7 areas; UBS overview panel reachable by clicking the unit name (top-left) showing phase, Pontos de Cuidado, counts, and activity diary.
+- HUD inside the game stays minimal; no decorative buttons — panels only show real state data and working actions (register visit, collective action, caderneta records).
+- When the game is embedded in the shell, its internal header is hidden to avoid duplication.
 
 ## Decisions, constraints & rationale
 
-- Framework: Vite + React; typecheck and build pass.
-- Explicitly removed/deleted: campaign phase modules, achievements/medals, collective actions panel, home-visit mechanic, stock management/replenishment, progress-between-months storage, XP/"Pontos de Cuidado", case unlocking, 10-demand monthly limit, territorial pendências, consequence-based case returns.
-- Patient queue is always the 5 original patients; "resolvido" marking replaces progression tracking.
-- Only localStorage persistence kept: doctor name/appearance.
+- Framework: Vite + React; typecheck and build must pass.
+- Central unit state ("quadro de dados") persisted in the browser via `src/state/ubsState.ts` / `useUbsState.ts`: patients + histories, atendimentos, equipe, pendências, visitas, ações coletivas, registros, PC, fase, conquistas.
+- Game integrates with central state on case completion: score/notification recorded; chronic cases (hipertensão, TB, saúde mental) auto-enter "acompanhamento"; listening to team staff is logged; achievements evaluated over this state.
+- Explicitly not present: stock/RENAME, timers, case unlocking, 10-demand monthly limit, consequence-based case returns.
+- Key files: `GameShell.tsx`, `GameScreen.tsx`, `RecordModal.tsx`, `App.tsx`, `state/ubsState.ts`, `state/useUbsState.ts`, `panels/OverviewPanel.tsx`, `panels/AreaPanels.tsx`. Game files were reused, not rewritten.
+- Preview-error fix history: duplicate inner variable declaration, accidentally removed main-container opening tag, and a missing `id` field on the atendimento record type were the causes; fixed and verified.
 
 ## Open questions & assumptions
 
-- Assumed character creation persistence is fine to keep (user only banned progress/phase/achievement persistence).
-- Notification form ("ficha de notificação enxuta") kept conditionally per case — confirm exact triggering rules if issues arise.
+- The prior "clinical-only core" request appears superseded by the reimplementation of the management shell — confirm if the user wants it kept.
+- Notification form ("ficha de notificação enxuta") triggering rules are conditional per case — confirm exact rules if issues arise.
+- Attendant record types now require an `id` field; ensure all creation sites supply it.

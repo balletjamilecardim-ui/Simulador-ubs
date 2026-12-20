@@ -2,6 +2,7 @@ import type { NpcId } from '@/types';
 import { QUEUE } from '@/gameData';
 
 export interface AttendanceRecord {
+  id: string;
   caseId: string;
   patientName: string;
   score: number;
