@@ -39,13 +39,10 @@ export const CASES: ClinicalCase[] = [
     ],
     conduct: [
       { text: 'Encaminhar à emergência para reduzir a PA rapidamente com hipotensores venosos', feedback: 'Incorreto. Redução rápida da PA em pseudocrise causa risco de hipoperfusão cerebral e iatrogenia.' },
-      { text: 'Reintroduzir anti-hipertensivo contínuo, organizar caixa de remédios com apoio da ACS e agendar retorno', correct: true, feedback: 'Correto! Reintroduzir a dupla, conferir disponibilidade na RENAME, organizar a caixa de remédios com a ACS Dona Nazaré e agendar retorno em poucos dias.', meds: [{ name: 'Losartana 50mg', rename: 'ok' }, { name: 'Hidroclorotiazida 25mg', rename: 'low' }] },
+      { text: 'Reintroduzir anti-hipertensivo contínuo, organizar caixa de remédios com apoio da ACS e agendar retorno', correct: true, feedback: 'Correto! Reintroduzir a dupla, conferir disponibilidade na RENAME, organizar a caixa de remédios com a ACS Dona Nazaré e agendar retorno em poucos dias.', meds: [{ name: 'Losartana 50mg' }, { name: 'Hidroclorotiazida 25mg' }] },
       { text: 'Só orientar dieta hipossódica e retornar em 6 meses', feedback: 'Incorreto. PA 176/104 com sintomas exige conduta imediata.' },
       { text: 'Prescrever analgésico para a cefaleia e liberar sem reavaliar', feedback: 'Incorreto. Tratar só o sintoma ignora a suspensão do anti-hipertensivo.' },
     ],
-    impact: { vinculo: 10, fichaSUS: 1, icsap: 1 },
-    requirements: { visita: true },
-    consequences: { semVisita: 'Sr. José não organizou a caixa de remédios: retorna em poucas semanas com nova descompensação da HAS.' },
     anamnesis: {
       '1:Há quanto tempo começou?': 'Começou ontem de manhã, doutor(a).',
       '1:Como iniciou?': 'Foi aparecendo aos poucos na nuca, meio pulsátil.',
@@ -94,13 +91,10 @@ export const CASES: ClinicalCase[] = [
     ],
     conduct: [
       { text: 'Internar para hidratação venosa e observação', feedback: 'Incorreto. Grupo A é manejado em casa. Internação é para Grupo B ou mais grave.' },
-      { text: 'Hidratação oral vigorosa (60 mL/kg/dia), dipirona/paracetamol, contraindicar AINEs e AAS, orientar sinais de alarme e notificar no SINAN', correct: true, feedback: 'Correto! Hidratação oral vigorosa, apenas dipirona ou paracetamol, orientação de sinais de alarme e notificação SINAN (doença de notificação compulsória).', meds: [{ name: 'Dipirona 500mg', rename: 'ok' }, { name: 'Sais de reidratação oral', rename: 'ok' }] },
+      { text: 'Hidratação oral vigorosa (60 mL/kg/dia), dipirona/paracetamol, contraindicar AINEs e AAS, orientar sinais de alarme e notificar no SINAN', correct: true, feedback: 'Correto! Hidratação oral vigorosa, apenas dipirona ou paracetamol, orientação de sinais de alarme e notificação SINAN (doença de notificação compulsória).', meds: [{ name: 'Dipirona 500mg' }, { name: 'Sais de reidratação oral' }] },
       { text: 'Prescrever ibuprofeno para a mialgia, que é mais eficaz', feedback: 'Incorreto e perigoso! AINEs são contraindicados na dengue pelo risco de hemorragia.' },
       { text: 'Solicitar sorologia para HIV e encaminhar ao reumatologista', feedback: 'Incorreto. O quadro + NS1 positivo + surto fecham o diagnóstico.' },
     ],
-    impact: { fichaSUS: 1, icsap: 1 },
-    requirements: { fichaSUS: true, visita: true },
-    consequences: { semFicha: 'Dengue sem notificação SINAN: vigilância municipal cobra o registro — pendência de registro no fechamento.' },
     susForm: {
       title: 'Ficha SUS — Dengue (vigilância epidemiológica)',
       checkboxes: [
@@ -110,23 +104,6 @@ export const CASES: ClinicalCase[] = [
         { id: 'contatos', label: 'Orientar vizinhança e controle vetorial', group: 'acao' },
       ],
       feedback: 'A notificação da dengue no SINAN aciona o controle vetorial no bairro e protege toda a comunidade.',
-    },
-    homeVisit: {
-      micro: 2,
-      sceneTitle: 'Visita Domiciliar — Vila Nova (palafitas)',
-      sceneDesc: 'Você e o ACS Marcos Vinícius chegam à casa de Lucas sobre a água. O quarto é pequeno e quente.',
-      clues: [
-        { label: 'Caixa d\u2019água destampada com larvas', reveal: 'Água parada sem tampa — principal criadouro de Aedes aegypti na rua.' },
-        { label: 'Quarto úmido, quente e pouco ventilado', reveal: 'Ambiente propicia vetores e agrava o desconforto febril do paciente.' },
-        { label: 'Cartela de dipirona pela metade na mesa', reveal: 'Lucas tem automedicação parcial — importante orientar dose e horário.' },
-      ],
-      prompt: 'Qual conduta compartilhada você e o ACS assumem para a casa e a rua?',
-      options: [
-        { text: 'Orientar tampagem e descarte correto, mutirão de limpeza com a comunidade', correct: true, feedback: 'Correto! Ações de educação popular + vigilância vetorial quebram o ciclo do mosquito.' },
-        { text: 'Apenas orientar Lucas a fechar a janela para não entrar mosquito', feedback: 'Incorreto. Fechar janela não resolve os criadouros e piora a ventilação.' },
-        { text: 'Nada a fazer na casa, o tratamento do paciente resolve tudo', feedback: 'Incorreto. Sem controle ambiental, ele e os vizinhos voltam a se infectar.' },
-      ],
-      bonusTip: 'Dica extra: com 5 vizinhos febrilitos, a busca ativa de casos febris na rua é essencial para detectar novos casos cedo.',
     },
     anamnesis: {
       '1:Há quanto tempo começou?': 'De repente, há 3 dias, doutor(a).',
@@ -177,14 +154,11 @@ export const CASES: ClinicalCase[] = [
       { text: 'Cistite complicada — solicitar urocultura antes de tudo', feedback: 'Parcialmente plausível, mas urocultura é para ITU complicada. Com gravidez negativa, tratamento empírico é adequado.' },
     ],
     conduct: [
-      { text: 'Antibioticoterapia empírica (Fosfomicina dose única ou Nitrofurantoína 5 dias), hidratação e orientações de higiene', correct: true, feedback: 'Correto! Nitrofurantoína por 5 dias ou Fosfomicina dose única, hidratação abundante e orientações de higiene e de não segurar a urina.', meds: [{ name: 'Fosfomicina 3g', rename: 'ok' }, { name: 'Nitrofurantoína 100mg', rename: 'low' }] },
+      { text: 'Antibioticoterapia empírica (Fosfomicina dose única ou Nitrofurantoína 5 dias), hidratação e orientações de higiene', correct: true, feedback: 'Correto! Nitrofurantoína por 5 dias ou Fosfomicina dose única, hidratação abundante e orientações de higiene e de não segurar a urina.', meds: [{ name: 'Fosfomicina 3g' }, { name: 'Nitrofurantoína 100mg' }] },
       { text: 'Solicitar urocultura e aguardar resultado antes de qualquer tratamento', feedback: 'Parcialmente correto, mas desnecessário em cistite simples. Atrasaria o alívio.' },
       { text: 'Internar para antibioticoterapia venosa e exames de imagem', feedback: 'Incorreto. Paciente estável, afebril, sem sinais de alarme.' },
       { text: 'Só orientar hidratação e retornar se piorar, sem antibiótico', feedback: 'Incorreto. Cistite bacteriana com nitrito positivo requer antibiótico.' },
     ],
-    impact: { fichaSUS: 1, icsap: 1 },
-    requirements: { fichaSUS: true, grupo: true },
-    consequences: { semGrupo: 'Sem ação educativa na microárea, ITUs de repetição da Vila Nova continuam sem prevenção territorial.' },
     susForm: {
       title: 'Ficha SUS — ITU de repetição (atenção territorial)',
       checkboxes: [
@@ -193,23 +167,6 @@ export const CASES: ClinicalCase[] = [
         { id: 'educacao', label: 'Ação educativa sobre higiene e hidratação', group: 'acao' },
       ],
       feedback: 'Registrar ITUs recorrentes conecta o caso à vigilância da água da Vila Nova — causa territorial do problema.',
-    },
-    homeVisit: {
-      micro: 2,
-      sceneTitle: 'Visita Domiciliar — Vila Nova (casa de Maria)',
-      sceneDesc: 'Você e o ACS Marcos Vinícius visitam a casa de Maria, ao lado do esgoto a céu aberto. O banheiro é coletivo.',
-      clues: [
-        { label: 'Cacimba com água não tratada ao lado da casa', reveal: 'Água sem tratamento — risco de infecções de repetição na família toda.' },
-        { label: 'Banheiro coletivo longe, com fila', reveal: 'Maria realmente segura a urina o dia inteiro no trabalho e em casa.' },
-        { label: 'Sobras de antibiótico antigo na cozinha', reveal: 'Automedicação com sobras — risco de resistência e tratamento errado.' },
-      ],
-      prompt: 'Qual conduta compartilhada você e o ACS assumem?',
-      options: [
-        { text: 'Recolher as sobras de antibiótico, orientar hidratação e pausas para urinar + encaminhar queixa de água à vigilância', correct: true, feedback: 'Correto! Educação em saúde + cuidado individual + ação intersetorial sobre o saneamento.' },
-        { text: 'Recomendar que Maria volte a tomar as sobras de antibiótico quando doer', feedback: 'Incorreto e perigoso! Automedicação com sobras causa resistência bacteriana.' },
-        { text: 'Só reforçar que ela urine menos para não sentir ardência', feedback: 'Incorreto. Segurar a urina é justamente um dos fatores causais da ITU.' },
-      ],
-      bonusTip: 'Dica extra: ITU de repetição + água não tratada = considerar incluir Maria no grupo operativo da microárea.',
     },
     anamnesis: {
       '1:Há quanto tempo começou?': 'Há uns 2 dias, doutor(a).',
@@ -263,16 +220,10 @@ export const CASES: ClinicalCase[] = [
     ],
     conduct: [
       { text: 'Encaminhar ao pronto-socorro para investigação cardíaca de urgência', feedback: 'Incorreto. ECG sem isquemia, sem dor torácica típica, estável. É quadro de ansiedade.' },
-      { text: 'Acolhimento e escuta qualificada, acionar Matriciamento eMulti/CAPS/CRAS, notificar violência interpessoal e construir Plano Terapêutico Singular', correct: true, feedback: 'Correto! Acolhimento + rede intersetorial (CAPS, CRAS) + notificação compulsória da violência + PTS com apoio da ACS Rosângela.', meds: [{ name: 'Encaminhamento CAPS', rename: 'ok' }, { name: 'Encaminhamento CRAS', rename: 'ok' }] },
+      { text: 'Acolhimento e escuta qualificada, acionar Matriciamento eMulti/CAPS/CRAS, notificar violência interpessoal e construir Plano Terapêutico Singular', correct: true, feedback: 'Correto! Acolhimento + rede intersetorial (CAPS, CRAS) + notificação compulsória da violência + PTS com apoio da ACS Rosângela.', meds: [{ name: 'Encaminhamento CAPS' }, { name: 'Encaminhamento CRAS' }] },
       { text: 'Prescrever benzodiazepínico de uso contínuo por 6 meses', feedback: 'Incorreto. Uso contínuo causa dependência. A base é acolhimento + rede + psicoterapia.' },
       { text: 'Só orientar exercícios de respiração e agendar retorno em 3 meses', feedback: 'Incorreto. Há risco social ativo — a rede de proteção deve ser acionada agora.' },
     ],
-    impact: { vinculo: 12, equipe: 8, fichaSUS: 1 },
-    requirements: { visita: true, fichaSUS: true, matriciamento: true },
-    consequences: {
-      semFicha: 'Violência sem notificação conforme protocolo: rede de proteção não é acionada — acompanhamento pendente.',
-      semMatriciamento: 'Camila ficou sem plano de proteção articulado: risco social segue ativo no território.',
-    },
     susForm: {
       title: 'Ficha SUS — Notificação de Violência Interpessoal',
       checkboxes: [
@@ -281,23 +232,6 @@ export const CASES: ClinicalCase[] = [
         { id: 'acs', label: 'Acompanhamento domiciliar pela ACS Rosângela', group: 'acao' },
       ],
       feedback: 'A notificação da violência ativa a rede de proteção — para casos como o de Camila, ela pode ser a diferença entre o agravamento e o cuidado.',
-    },
-    homeVisit: {
-      micro: 3,
-      sceneTitle: 'Visita Domiciliar — Morro da Esperança (casa de Camila)',
-      sceneDesc: 'Você e a ACS Rosângela sobem o morro com cuidado. A casa de Camila é úmida e as paredes rachadas denunciam a tensão da rua.',
-      clues: [
-        { label: 'Quarto úmido e pouco ventilado (mofo na parede)', reveal: 'Moradia úmida agrava a insônia e o desconforto respiratório noturno.' },
-        { label: 'Barulho de discussão na casa vizinha', reveal: 'A violência doméstica no entorno é constante — Camila vive em hipervigilância real.' },
-        { label: 'Nenhum número de emergência na parede ou na geladeira', reveal: 'Camila não sabe a quem chamar em crise — falta vínculo com a rede de proteção.' },
-      ],
-      prompt: 'Qual conduta compartilhada você e a ACS Rosângela assumem?',
-      options: [
-        { text: 'Deixar contatos da rede (CRAS/CAPS/Disque 100) com Camila e combinar visitas semanais da ACS', correct: true, feedback: 'Correto! Vínculo contínuo + rede de proteção acessível = cuidado territorial efetivo.' },
-        { text: 'Apenas agendar retorno da médica em 6 meses', feedback: 'Incorreto. Em situação de violência ativa, afastamento prolongado é risco.' },
-        { text: 'Sugerir que Camila resolva a situação conversando com o agressor', feedback: 'Incorreto e arriscado! Confrontar o agressor sem rede pode agravar a violência.' },
-      ],
-      bonusTip: 'Dica extra: o bruxismo noturno que a dentista achou é sinal físico da tensão — integra odontologia ao cuidado em saúde mental.',
     },
     anamnesis: {
       '1:Há quanto tempo começou?': 'Começou há uns 2 meses e piorou muito nas últimas semanas.',
@@ -350,13 +284,10 @@ export const CASES: ClinicalCase[] = [
     ],
     conduct: [
       { text: 'Encaminhar ao hospital para internação e isolamento respiratório', feedback: 'Incorreto. TB estável é tratada ambulatorialmente na UBS com TDO. Internação só em casos graves.' },
-      { text: 'Iniciar esquema básico RIPE imediatamente na UBS, notificar no SINAN, organizar TDO com apoio da ACS e convocar os 5 contatos domiciliares', correct: true, feedback: 'Correto! RIPE imediato + notificação SINAN + TDO com a ACS Rosângela + investigação dos 5 contatos (incluindo o neto de 4 anos, prioritário).', meds: [{ name: 'Esquema RIPE ( Rifampicina + INH + Pirazinamida + Etambutol )', rename: 'low' }, { name: 'Piridoxina (B6) 50mg', rename: 'ok' }] },
+      { text: 'Iniciar esquema básico RIPE imediatamente na UBS, notificar no SINAN, organizar TDO com apoio da ACS e convocar os 5 contatos domiciliares', correct: true, feedback: 'Correto! RIPE imediato + notificação SINAN + TDO com a ACS Rosângela + investigação dos 5 contatos (incluindo o neto de 4 anos, prioritário).', meds: [{ name: 'Esquema RIPE ( Rifampicina + INH + Pirazinamida + Etambutol )' }, { name: 'Piridoxina (B6) 50mg' }] },
       { text: 'Prescrever antibiótico para pneumonia e reavaliar em 1 semana', feedback: 'Incorreto. Perde-se tempo precioso: TB exige tratamento imediato, especialmente com o neto de 4 anos em casa.' },
       { text: 'Solicitar apenas TC de tórax e aguardar para iniciar tratamento', feedback: 'Incorreto. O diagnóstico já está confirmado. Aguardar mantém a transmissão na casa.' },
     ],
-    impact: { vinculo: 10, fichaSUS: 1, icsap: 1 },
-    requirements: { visita: true, fichaSUS: true },
-    consequences: { semFicha: 'TB sem notificação: contatos domiciliares não são investigados — nova demanda de vigilância no mês seguinte.' },
     susForm: {
       title: 'Ficha SUS — Tuberculose (vigilância + TDO)',
       checkboxes: [
@@ -365,23 +296,6 @@ export const CASES: ClinicalCase[] = [
         { id: 'contatos', label: 'Convocar os 5 contatos domiciliares para avaliação', group: 'acao' },
       ],
       feedback: 'Notificar a TB organiza a busca de contatos e o TDO — a barreira mais importante contra a transmissão na casa.',
-    },
-    homeVisit: {
-      micro: 3,
-      sceneTitle: 'Visita Domiciliar — Morro da Esperança (casa de Raimundo)',
-      sceneDesc: 'Você e a ACS Rosângela entram na casa pequena de Raimundo: 6 pessoas, pouca luz, umidade nas paredes.',
-      clues: [
-        { label: 'Quarto único compartilhado por toda a família', reveal: 'O neto de 4 anos dorme no mesmo quarto — contato íntimo e prolongado com bacilífero.' },
-        { label: 'Casa úmida, escura e sem ventilação', reveal: 'Ambiente fechado e úmido favorece a transmissão do bacilo.' },
-        { label: 'Cartelas antigas de antibiótico incompletas', reveal: 'Uso prévio de antibiótico incompleto — atrasou o diagnóstico correto da TB.' },
-      ],
-      prompt: 'Qual conduta compartilhada você e a ACS Rosângela assumem para a casa?',
-      options: [
-        { text: 'Convocar todos os contatos para avaliação na UBS, orientar ventilação e organizar TDO diário na casa', correct: true, feedback: 'Correto! Investigação de contatos + melhoria ambiental + TDO = bloqueio da cadeia de transmissão.' },
-        { text: 'Apenas orientar que Raimundo durma separado dos netos', feedback: 'Incorreto. Reduz, mas não elimina o risco: os contatos precisam ser avaliados.' },
-        { text: 'Nada a fazer em casa, o tratamento do paciente resolve a transmissão', feedback: 'Incorreto. Os contatos domiciliares são prioritários na investigação de TB.' },
-      ],
-      bonusTip: 'Dica extra: dê prioridade ao neto de 4 anos na avaliação de contatos — crianças têm maior risco de forma grave (TB miliar).',
     },
     anamnesis: {
       '1:Há quanto tempo começou?': 'Uns 4-5 semanas, doutor(a).',
@@ -414,93 +328,7 @@ export const CASES: ClinicalCase[] = [
 
 export const QUEUE: string[] = ['jose', 'lucas', 'maria', 'camila', 'raimundo'];
 
-// Casos especiais do Modo UBS Livre: reentradas por consequências pendentes
-// e demandas aleatórias de vigilância/estoque.
-export interface ReturnCase {
-  id: string;
-  baseCase: string;
-  name: string;
-  complaint: string;
-  acsNote: string;
-  diagnosisText: string;
-  conductText: string;
-  feedback: string;
-  reason: string;
-}
-
-export const RETURN_CASES: ReturnCase[] = [
-  {
-    id: 'jose_retorno',
-    baseCase: 'jose',
-    name: 'Sr. José Almeida (retorno)',
-    complaint: 'Doutor(a), a pressão subiu de novo e a cabeça não para de doer.',
-    acsNote: 'A visita domiciliar não aconteceu e a caixa de remédios segue desorganizada. Faltou HCT na última semana.',
-    diagnosisText: 'HAS descompensada de novo por má adesão — consequência da pendência da visita domiciliar',
-    conductText: 'Reforçar a dupla, acionar a ACS Dona Nazaré para visita urgente e TDO simplificado da caixa de remédios',
-    feedback: 'A visita domiciliar que não aconteceu tem consequência: o Sr. José retornou descompensado. Agora o acompanhamento territorial é prioridade.',
-    reason: 'Visita domiciliar não realizada no atendimento anterior',
-  },
-  {
-    id: 'tb_contato',
-    baseCase: 'raimundo',
-    name: 'Neto do Sr. Raimundo (contato de TB)',
-    complaint: 'Meu avô tá com essa tosse e agora eu comecei a tossir também, doutora.',
-    acsNote: 'Contato domiciliar de TB (neto de 4 anos) — investigação de contatos não concluída no atendimento anterior.',
-    diagnosisText: 'Criança contato domiciliar de TB pulmonar — investigar IGRA/PTT e radiografia',
-    conductText: 'Avaliação de infecção latente, radiografia e quimioprofilaxia conforme protocolo + notificação do contato',
-    feedback: 'Sem a investigação de contatos, a cadeia de transmissão da TB continuou — o neto virou nova demanda de vigilância.',
-    reason: 'Contatos de TB não investigados',
-  },
-  {
-    id: 'camila_rede',
-    baseCase: 'camila',
-    name: 'Camila (acompanhamento pendente)',
-    complaint: 'Achei que ia ficar melhor, mas voltei. Em casa continua tudo igual.',
-    acsNote: 'Rede de proteção não acionada no atendimento anterior — Camila segue exposta à violência no território.',
-    diagnosisText: 'Transtorno de ansiedade em curso com exposição contínua à violência — rede de proteção não acionada',
-    conductText: 'Matriciamento eMulti/CAPS urgente, acionar CRAS e rede de proteção, plano de segurança com a ACS Rosângela',
-    feedback: 'Sem a articulação da rede de proteção, o acompanhamento de Camila ficou pendente e ela retornou mais vulnerável.',
-    reason: 'Rede de proteção não acionada',
-  },
-];
-
-// Fila aleatória do Modo UBS Livre: mistura os 5 casos + reentradas
-export function randomFreeQueue(): string[] {
-  const pool = [...QUEUE, ...RETURN_CASES.map((c) => c.id)];
-  return [...pool].sort(() => Math.random() - 0.5);
-}
-
-// Resolve qualquer id da fila (5 casos + reentradas) como ClinicalCase.
-// Reentradas reaproveitam o caso-base (respostas, exames, sprites) com
-// queixa, diagnóstico e conduta atualizados pela consequência pendente.
+// Resolve o caso clínico pelo id.
 export function getCase(id: string): ClinicalCase {
-  const base = CASES.find((c) => c.id === id);
-  if (base) return base;
-  const ret = RETURN_CASES.find((c) => c.id === id)!;
-  const from = CASES.find((c) => c.id === ret.baseCase)!;
-  return {
-    ...from,
-    id: ret.id,
-    name: ret.name,
-    complaint: ret.complaint,
-    acsNote: ret.acsNote,
-    arrivedHow: `Retorno — ${ret.reason}.`,
-    diagnosis: [
-      { text: ret.diagnosisText, correct: true, feedback: ret.feedback },
-      { text: 'Alta do caso: sem relação com a pendência anterior', feedback: 'Incorreto. O retorno é consequência direta da pendência de cuidado não resolvida.' },
-      { text: 'Encaminhar direto à emergência sem avaliar a pendência', feedback: 'Incorreto. Sem estabilidade alterada, o problema central é a pendência de acompanhamento.' },
-      { text: 'Ignorar o histórico e tratar apenas o sintoma novo', feedback: 'Incorreto. Repetir a conduta anterior repete o ciclo de retorno.' },
-    ],
-    conduct: [
-      { text: ret.conductText, correct: true, feedback: ret.feedback },
-      { text: 'Repetir a mesma conduta do atendimento anterior e dispensar', feedback: 'Incorreto. Sem resolver a pendência, o paciente voltará de novo.' },
-      { text: 'Não registrar nada no prontuário', feedback: 'Incorreto. O registro garante a continuidade do cuidado.' },
-      { text: 'Encerrar o caso sem envolver a equipe', feedback: 'Incorreto. O cuidado compartilhado é justamente o que faltou antes.' },
-    ],
-    requirements: {},
-    consequences: {},
-    susForm: undefined,
-    homeVisit: undefined,
-  };
+  return CASES.find((c) => c.id === id)!;
 }
-

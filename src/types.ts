@@ -36,7 +36,7 @@ export interface Choice {
   text: string;
   correct?: boolean;
   feedback: string;
-  meds?: { name: string; rename: 'ok' | 'low' }[];
+  meds?: { name: string }[];
 }
 
 export interface SusForm {
@@ -45,20 +45,6 @@ export interface SusForm {
   feedback: string;
 }
 
-export interface HomeVisitClue {
-  label: string;
-  reveal: string;
-}
-
-export interface HomeVisit {
-  micro: 1 | 2 | 3;
-  sceneTitle: string;
-  sceneDesc: string;
-  clues: HomeVisitClue[];
-  prompt: string;
-  options: Choice[];
-  bonusTip: string;
-}
 
 export const NO_ANSWERS = [
   'Não, doutor(a), nada disso.',
@@ -68,29 +54,6 @@ export const NO_ANSWERS = [
   'Acho que não, tá tudo bem por aqui.',
 ];
 
-export interface CaseImpact {
-  vinculo?: number;
-  equipe?: number;
-  fichaSUS?: number;
-  icsap?: number;
-  rename?: number;
-}
-
-// Etapas complementares exigidas pelo caso antes de poder concluí-lo
-export interface CaseRequirements {
-  visita?: boolean; // visita domiciliar compartilhada obrigatória
-  fichaSUS?: boolean; // ficha de vigilância/rede obrigatória
-  matriciamento?: boolean; // articulação eMulti/CAPS/CRAS obrigatória
-  grupo?: boolean; // grupo operativo / reunião de equipe obrigatórios
-}
-
-// Consequências persistentes quando uma exigência não é cumprida
-export interface CaseConsequences {
-  semVisita?: string; // retorno com agravamento
-  semFicha?: string; // pendência de registro
-  semMatriciamento?: string; // acompanhamento pendente da rede
-  semGrupo?: string; // desorganização de equipe/estoque
-}
 
 export interface ClinicalCase {
   id: string;
@@ -109,26 +72,13 @@ export interface ClinicalCase {
   // Diagnóstico e conduta
   diagnosis: Choice[];
   conduct: Choice[];
-  impact: CaseImpact;
-  requirements?: CaseRequirements;
-  consequences?: CaseConsequences;
   susForm?: SusForm;
-  homeVisit?: HomeVisit;
   // Respostas por pergunta individual (chave: "categoriaId:pergunta", valor: resposta)
   anamnesis: Record<string, string>;
   // Respostas padrão variadas por categoria (fallback para perguntas sem resposta específica)
   categoryFallback: Record<number, string>;
   // Achados por sistema do exame físico (id 1..8)
   physical: Record<number, string>;
-}
-
-export interface Indicators {
-  vinculo: number;
-  rename: number;
-  equipe: number;
-  resolvidos: number;
-  fichas: number;
-  icsaps: number;
 }
 
 export const ANAMNESIS_CATEGORIES: { id: number; name: string; questions: string[] }[] = [

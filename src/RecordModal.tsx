@@ -1,23 +1,17 @@
 import { useMemo, useState } from 'react';
 import type { ClinicalCase, NpcId } from '@/types';
 import { ANAMNESIS_CATEGORIES, MICROAREAS, NO_ANSWERS, PHYSICAL_SYSTEMS } from '@/types';
-import { stockIdForMedName, stockLabel, type StockStatus } from '@/stock';
 import {
   ClipboardList, Stethoscope, FlaskConical, FileCheck2, CheckCircle2, XCircle,
-  Activity, Info, Search, MapPin, HeartPulse, FileText, Award, X, Pill, ShieldCheck, Smile,
+  Activity, Info, Search, MapPin, HeartPulse, FileText, Award, X, ShieldCheck, Smile,
 } from 'lucide-react';
 
 interface Props {
   kase: ClinicalCase;
-  stock: Record<string, StockStatus>;
-  teamHeard: boolean;
   onTeamBlockOpen: (npc: NpcId) => void;
-  onReuniao: () => void;
   onClose: () => void;
-  onFinish: (caseId: string, score: number, susConfirmed: boolean) => void;
+  onFinish: (caseId: string, score: number) => void;
 }
-
-const NO_TEAM_ALERT = 'Sabia que existem outras salas além da sua? Os profissionais lá dentro até respondem quando você chama e sabem acolher e resolver problemas. Volte e peça ajuda!';
 
 type TabId = 'resumo' | 'anamnese' | 'fisico' | 'exames' | 'diagnostico';
 
@@ -43,25 +37,7 @@ function ScoreBadge({ score }: { score: number }) {
   );
 }
 
-function RenameSeal({ status }: { status: StockStatus }) {
-  if (status === 'ok') return (
-    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-300 align-middle">
-      <CheckCircle2 className="h-3 w-3" /> Disponível na RENAME/UBS
-    </span>
-  );
-  if (status === 'low') return (
-    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-700 ring-1 ring-amber-300 align-middle">
-      <Pill className="h-3 w-3" /> Estoque baixo — conferir disponibilidade
-    </span>
-  );
-  return (
-    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 ring-1 ring-rose-300 align-middle">
-      <XCircle className="h-3 w-3" /> Indisponível no estoque da UBS
-    </span>
-  );
-}
-
-export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, onReuniao, onClose, onFinish }: Props) {
+export default function RecordModal({ kase, onTeamBlockOpen, onClose, onFinish }: Props) {
   const [tab, setTab] = useState<TabId>('resumo');
   const [score, setScore] = useState(100);
   const [asked, setAsked] = useState<Set<string>>(new Set());
@@ -91,7 +67,6 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
     onTeamBlockOpen(npc);
   };
   const [diagTries, setDiagTries] = useState(0);
-  const [showNoTeam, setShowNoTeam] = useState(false);
   const MAX_TRIES = 3;
 
   const done = diagPick !== null && condPick !== null;
@@ -107,16 +82,6 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
   const triesLeft = MAX_TRIES - diagTries;
   const diagFailed = diagPick !== null && !kase.diagnosis[diagPick].correct && triesLeft <= 0;
   const diagResolved = diagPick !== null && (kase.diagnosis[diagPick].correct || diagFailed);
-
-  const stockOf = (name: string): StockStatus => {
-    const id = stockIdForMedName(name);
-    return id ? stock[id] ?? 'ok' : 'ok';
-  };
-  const pickedCorrect = condPick !== null && kase.conduct[condPick].correct;
-  const outMeds = pickedCorrect
-    ? (kase.conduct[condPick!].meds ?? []).filter((m) => stockOf(m.name) === 'out')
-    : [];
-  const stockBlocked = outMeds.length > 0;
 
   const filteredCats = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -160,10 +125,6 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
 
   const pickDiagnosis = (i: number) => {
     if (diagResolved) return;
-    if (!teamHeard) {
-      setShowNoTeam(true);
-      return;
-    }
     setDiagPick(i);
     if (!kase.diagnosis[i].correct) {
       setDiagTries((t) => {
@@ -178,8 +139,7 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
   };
 
   const finish = () => {
-    if (stockBlocked) return;
-    onFinish(kase.id, score, susDone || !kase.susForm);
+    onFinish(kase.id, score);
   };
 
   const unansweredQs = kase.anamnesis && Object.keys(kase.anamnesis).filter((key) => !asked.has(key));
@@ -265,7 +225,7 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                     onClick={() => openTeamBlock('triagem', 'enfermeira')}
                     className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-sky-500 hover:from-sky-500 hover:to-sky-600 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-[0.98]"
                   >
-                    Abrir triagem e sinais vitais (+4% Equipe)
+                    Abrir triagem e sinais vitais
                   </button>
                 )}
               </div>
@@ -280,18 +240,16 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                 </div>
                 <p className="text-sm font-extrabold text-slate-700">{micro.acs}</p>
                 {openBlocks.has('acs') ? (
-                  <>
-                    <div className="mt-3 rounded-2xl bg-emerald-50 p-3.5 ring-1 ring-emerald-100">
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-600 mb-1">O que a(o) {micro.acs} relata deste paciente</p>
-                      <p className="text-sm text-slate-600 leading-relaxed">{kase.acsNote}</p>
-                    </div>
-                  </>
+                  <div className="mt-3 rounded-2xl bg-emerald-50 p-3.5 ring-1 ring-emerald-100">
+                    <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-600 mb-1">O que a(o) {micro.acs} relata deste paciente</p>
+                    <p className="text-sm text-slate-600 leading-relaxed">{kase.acsNote}</p>
+                  </div>
                 ) : (
                   <button
                     onClick={() => openTeamBlock('acs', 'acs')}
                     className="mt-2 w-full rounded-2xl bg-gradient-to-r from-green-400 to-green-500 hover:from-green-500 hover:to-green-600 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-[0.98]"
                   >
-                    Abrir relato do ACS / contexto do território (+4% Vínculo)
+                    Abrir relato do ACS / contexto do território
                   </button>
                 )}
               </div>
@@ -309,7 +267,7 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                       onClick={() => openTeamBlock('dental', 'dentista')}
                       className="w-full rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-[0.98]"
                     >
-                      Abrir avaliação odontológica (+3% Equipe)
+                      Abrir avaliação odontológica
                     </button>
                   )}
                 </div>
@@ -471,19 +429,6 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
             <div className="space-y-6">
               <div>
                 <h3 className="font-extrabold text-slate-800 mb-3">1. Feche o diagnóstico:</h3>
-                {!teamHeard && (
-                  <p className="mb-3 rounded-2xl bg-amber-50 p-3 text-sm font-bold text-amber-800 ring-1 ring-amber-200">
-                    Abra os registros da equipe (ACS, Enfermagem e Odontologia) conversando com eles na UBS antes de fechar o diagnóstico.
-                  </p>
-                )}
-                {showNoTeam && (
-                  <div className="mb-3 flex items-start justify-between gap-2 rounded-2xl bg-rose-50 p-3.5 text-sm font-bold text-rose-800 ring-2 ring-rose-300">
-                    <span>{NO_TEAM_ALERT}</span>
-                    <button onClick={() => setShowNoTeam(false)} className="shrink-0 rounded-full bg-rose-100 p-1 text-rose-500 hover:bg-rose-200" aria-label="Fechar aviso">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
                 {diagPick === null && (
                   <div className="mb-3">
                     <div className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-slate-200">
@@ -581,7 +526,11 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                           : picked ? <span className="ml-2 inline text-rose-500"><XCircle className="inline h-4 w-4" /></span> : null)}
                         {show && c.correct && c.meds && (
                           <span className="mt-2.5 flex flex-wrap gap-1.5">
-                            {c.meds.map((m) => <RenameSeal key={m.name} status={stockOf(m.name)} />)}
+                            {c.meds.map((m) => (
+                              <span key={m.name} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-300 align-middle">
+                                {m.name}
+                              </span>
+                            ))}
                           </span>
                         )}
                       </button>
@@ -591,12 +540,6 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                 {condPick !== null && (
                   <p className={`mt-2 rounded-2xl p-3.5 text-sm ${kase.conduct[condPick].correct ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-900 ring-1 ring-rose-200'}`}>
                     {kase.conduct[condPick].feedback}
-                  </p>
-                )}
-                {condPick !== null && kase.conduct[condPick].correct &&
-                  !stockBlocked && kase.conduct[condPick].meds?.some((m) => stockOf(m.name) === 'low') && (
-                  <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                    <strong>Atenção ao Estoque Local:</strong> há itens com estoque baixo na prateleira da UBS. A "Reunião de Equipe & Educação Permanente" (nas Ações Coletivas) revisa e repõe o estoque (+15% RENAME).
                   </p>
                 )}
               </div>
@@ -654,55 +597,33 @@ export default function RecordModal({ kase, stock, teamHeard, onTeamBlockOpen, o
                         : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                     }`}
                   >
-                    {fichaCompleta ? 'Confirmar Ficha SUS (+1 Ficha)' : 'Preencha os 6 campos para concluir'}
+                    {fichaCompleta ? 'Confirmar Ficha SUS' : 'Preencha os 6 campos para concluir'}
                   </button>
                 </div>
               )}
 
               {done && kase.susForm && susDone && (
                 <p className="rounded-2xl bg-teal-50 p-3.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200">
-                  +1 Ficha SUS — {kase.susForm.feedback}
+                  Ficha registrada — {kase.susForm.feedback}
                 </p>
               )}
 
               {done && (
-                <div className={`rounded-3xl p-5 ${correctAll && !stockBlocked ? 'bg-emerald-50 ring-2 ring-emerald-200' : 'bg-amber-50 ring-2 ring-amber-200'}`}>
+                <div className={`rounded-3xl p-5 ${correctAll ? 'bg-emerald-50 ring-2 ring-emerald-200' : 'bg-amber-50 ring-2 ring-amber-200'}`}>
                   <p className="font-extrabold text-slate-700">
-                    {stockBlocked
-                      ? 'Prescrição bloqueada: medicamento indisponível no estoque da UBS.'
-                      : correctAll
-                        ? 'Atendimento concluído! Diagnóstico e conduta corretos.'
-                        : 'Atendimento registrado. Revise o caso e a explicação clínica acima.'}
+                    {correctAll
+                      ? 'Atendimento concluído! Diagnóstico e conduta corretos.'
+                      : 'Atendimento registrado. Revise o caso e a explicação clínica acima.'}
                   </p>
-                  {stockBlocked && (
-                    <div className="mt-3 space-y-2">
-                      {outMeds.map((m) => (
-                        <p key={m.name} className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
-                          <strong>{m.name}</strong> está indisponível na prateleira da UBS (faz parte da RENAME). Escolha a alternativa terapêutica válida na conduta ou realize a <strong>Reunião de Equipe & Educação Permanente</strong> para revisar/repor o estoque.
-                        </p>
-                      ))}
-                      <button
-                        onClick={onReuniao}
-                        className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 px-4 py-2.5 font-extrabold text-white transition active:scale-[0.98]"
-                      >
-                        Realizar Reunião de Equipe & Educação Permanente
-                      </button>
-                    </div>
-                  )}
                   <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
                     <Award className="h-5 w-5 text-amber-500" />
                     <span className="text-sm font-extrabold text-slate-700">Pontuação final do atendimento: {score}/100</span>
                   </div>
                   <button
                     onClick={finish}
-                    disabled={stockBlocked}
-                    className={`mt-3 w-full rounded-2xl px-4 py-3 font-extrabold text-white transition active:scale-[0.98] ${
-                      stockBlocked
-                        ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-500 hover:to-emerald-500'
-                    }`}
+                    className="mt-3 w-full rounded-2xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-500 hover:to-emerald-500 px-4 py-3 font-extrabold text-white transition active:scale-[0.98]"
                   >
-                    {stockBlocked ? 'Resolva o estoque para encerrar' : 'Encerrar atendimento'}
+                    Encerrar atendimento
                   </button>
 
                   {/* Tela final do caso: aprendizado e lacunas */}

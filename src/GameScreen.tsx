@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DoctorConfig, CaseImpact, HomeVisit, Indicators, MapEntity, NpcId } from '@/types';
-import { CASES, NPCS, QUEUE, RETURN_CASES, getCase, randomFreeQueue } from '@/gameData';
+import type { MapEntity, NpcId } from '@/types';
+import { NPCS, QUEUE, getCase } from '@/gameData';
 import { SEATS, NPC_POS, DOCTOR_START, CADEIRA_PACIENTE, RECEPCAO_PORTA, CORREDOR_CENTRO, MEDICO_PORTA, pctRoom, type Pt } from '@/gameMap';
 import { type Dir } from '@/sprites';
-import { UserRound, CheckCircle2, LogOut, Users, Zap, FileText, Activity, ClipboardCheck, TrendingUp, Award, Stethoscope, Lock, Trophy, CalendarClock } from 'lucide-react';
+import { UserRound, CheckCircle2, LogOut, Stethoscope, Lock } from 'lucide-react';
 import RecordModal from '@/RecordModal';
 import NpcDialog from '@/NpcDialog';
-import CollectivePanel from '@/CollectivePanel';
-import HomeVisitScene from '@/HomeVisitScene';
-import CampaignModals from '@/CampaignModals';
-import TeamworkMedal from '@/TeamworkMedal';
 import GameScene, { type Camera } from '@/GameScene';
-import { loadCampaign, saveCampaign, monthLabel, phaseGoalMet, newlyUnlockedCases, PC_CASE_GOALS, UNLOCK_ITEMS, type CampaignState, type MonthPending } from '@/campaign';
-import { UBS_STOCK, stockIdForMedName, type StockStatus } from '@/stock';
-import { DEFAULT_STOCK_MGMT, MAX_REPOSICOES_MES, disponibilidadeAtual, faltasAtuais, consumirMedicamento, aplicarReposicao, type StockManagementState } from '@/stockManagement';
-
-const CONSULT_SPOT = CADEIRA_PACIENTE;
 
 // passo constante de caminhada em % da planta
 const STEP = 5;
@@ -39,25 +30,11 @@ function dirOfStep(from: Pt, to: Pt): Dir {
 }
 
 interface Props {
-  doctor: DoctorConfig;
+  doctor: { name: string; gender: 'm' | 'f' };
   onExit: () => void;
 }
 
-const INITIAL_INDICATORS: Indicators = {
-  vinculo: 0,
-  rename: 60,
-  equipe: 0,
-  resolvidos: 0,
-  fichas: 0,
-  icsaps: 0,
-};
-
 type Phase = 'idle' | 'calling' | 'walking' | 'inConsult' | 'leaving';
-type StepKey = 'escuta' | 'investigacao' | 'visita' | 'ficha' | 'matriciamento' | 'grupo';
-const EMPTY_STEPS: Record<StepKey, boolean> = { escuta: false, investigacao: false, visita: false, ficha: false, matriciamento: false, grupo: false };
-
-// Modo UBS Livre: fase 6 = fila aleatória com reentradas por consequências
-const isFreeMode = (phase: number) => phase >= 6;
 
 const TEST_RESULTS: Record<string, string> = {
   jose: 'Testes rápidos sem alterações relevantes para o quadro do Sr. José. Veja os exames oficiais no prontuário.',
@@ -66,34 +43,6 @@ const TEST_RESULTS: Record<string, string> = {
   camila: 'Testes rápidos sem alterações. O caso de Camila é de saúde mental — veja ECG e TSH no prontuário.',
   raimundo: 'Teste Rápido HIV: Não reagente. Baciloscopia e TRM-TB disponíveis no prontuário.',
 };
-
-function Gauge({ label, value, tone, icon: Icon }: { label: string; value: number; tone: string; icon: typeof Users }) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
-        <Icon className="h-3 w-3" /> {label}
-      </span>
-      <div className="mt-0.5 h-2 w-full min-w-14 overflow-hidden rounded-full bg-slate-200/70">
-        <div className={`h-full rounded-full bg-gradient-to-r ${tone} transition-all duration-500`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
-      </div>
-      <span className="text-[10px] font-extrabold text-slate-500">{value}%</span>
-    </div>
-  );
-}
-
-function Counter({ label, value, tone, icon: Icon }: { label: string; value: string | number; tone: string; icon: typeof Users }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-sm`}>
-        <Icon className="h-3.5 w-3.5" />
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block text-[10px] font-extrabold uppercase tracking-wide text-slate-400">{label}</span>
-        <span className="block text-xs font-extrabold text-slate-700 tabular-nums">{value}</span>
-      </span>
-    </div>
-  );
-}
 
 export default function GameScreen({ doctor, onExit }: Props) {
   const [pos, setPos] = useState<Pt>(DOCTOR_START);
@@ -104,29 +53,15 @@ export default function GameScreen({ doctor, onExit }: Props) {
   const [nearRoom, setNearRoom] = useState('');
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [openNpc, setOpenNpc] = useState<NpcId | null>(null);
-  const [openCollective, setOpenCollective] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, string>>({});
 
-  const [indicators, setIndicators] = useState<Indicators>(INITIAL_INDICATORS);
-  const [pam, setPam] = useState(1);
   const [queueIdx, setQueueIdx] = useState(0);
   const [finished, setFinished] = useState<Set<string>>(new Set());
   const [scores, setScores] = useState<Record<string, number>>({});
   const [phase, setPhase] = useState<Phase>('idle');
   const [patientPos, setPatientPos] = useState<Record<string, Pt>>({});
   const [walkingIds, setWalkingIds] = useState<string[]>([]);
-  const [openVisit, setOpenVisit] = useState<HomeVisit | null>(null);
-  const [clarityBonus, setClarityBonus] = useState(0);
-  const [camp, setCamp] = useState<CampaignState>(() => loadCampaign());
-  const [openCampaign, setOpenCampaign] = useState<null | 'phases' | 'closing'>(null);
-  const [stockState, setStockState] = useState<Record<string, StockStatus>>(() =>
-    Object.fromEntries(UBS_STOCK.map((s) => [s.id, s.status])),
-  );
-  const [caseSteps, setCaseSteps] = useState<Record<string, Record<StepKey, boolean>>>({});
-  const [stockMgmt, setStockMgmt] = useState<StockManagementState>(DEFAULT_STOCK_MGMT);
-  const [freeQueue, setFreeQueue] = useState<string[] | null>(null);
-  const [showTeamMedal, setShowTeamMedal] = useState(false);
   const [jumpId, setJumpId] = useState<string | null>(null);
   const jumpTimer = useRef<number | null>(null);
   const [balloon, setBalloon] = useState<{ id: string; text: string } | null>(null);
@@ -164,35 +99,11 @@ export default function GameScreen({ doctor, onExit }: Props) {
     balloonTimer.current = window.setTimeout(() => setBalloon(null), 2600);
   }, []);
 
-  const freeMode = isFreeMode(camp.phase);
-  // casos extras desbloqueados pelo saldo permanente de PC entram na fila do dia
-  const pcQueue = PC_CASE_GOALS
-    .filter((g) => camp.pc >= g.pc || camp.unlockedCases.includes(g.caseId))
-    .map((g) => g.caseId)
-    .filter((id) => !finished.has(id));
-  const activeQueue = useMemo(
-    () => (freeMode ? (freeQueue ?? QUEUE) : [...QUEUE, ...pcQueue]),
-    [freeMode, freeQueue, pcQueue.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const activeQueue = QUEUE;
 
-  // Modo UBS Livre: gera fila aleatória ao entrar no modo (fase ≥ 6)
-  useEffect(() => {
-    if (freeMode && freeQueue === null) setFreeQueue(randomFreeQueue());
-  }, [freeMode, freeQueue]);
-
-  useEffect(() => saveCampaign(camp), [camp]);
-
-  const markStep = useCallback((pid: string, key: StepKey) => {
-    setCaseSteps((prev) => ({ ...prev, [pid]: { ...EMPTY_STEPS, ...prev[pid], [key]: true } }));
+  const markFinished = useCallback((pid: string) => {
+    setFinished((prev) => new Set(prev).add(pid));
   }, []);
-
-  const campRef = useRef(camp);
-  campRef.current = camp;
-
-  const queueIdxRef = useRef(queueIdx);
-  const phaseRef = useRef(phase);
-  queueIdxRef.current = queueIdx;
-  phaseRef.current = phase;
 
   const entities = useMemo(
     () => [
@@ -228,19 +139,6 @@ export default function GameScreen({ doctor, onExit }: Props) {
     setToast(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3000);
-  }, []);
-
-  const clamp = (v: number) => Math.min(100, Math.max(0, v));
-  const applyImpacts = useCallback((impacts: CaseImpact) => {
-    setIndicators((prev) => ({
-      ...prev,
-      vinculo: clamp(prev.vinculo + (impacts.vinculo ?? 0)),
-      rename: clamp(prev.rename + (impacts.rename ?? 0)),
-      equipe: clamp(prev.equipe + (impacts.equipe ?? 0)),
-      resolvidos: prev.resolvidos,
-      fichas: prev.fichas + (impacts.fichaSUS ?? 0),
-      icsaps: prev.icsaps + (impacts.icsap ?? 0),
-    }));
   }, []);
 
   const currentId = queueIdx < activeQueue.length ? activeQueue[queueIdx] : null;
@@ -293,12 +191,8 @@ export default function GameScreen({ doctor, onExit }: Props) {
 
   const callNextPatient = useCallback(() => {
     const idx = queueIdxRef.current;
-    if (campRef.current.monthDemands >= 10) {
-      showToast('Limite de 10 demandas do mês atingido. Feche o mês em "Fases & Conquistas" para continuar.');
-      return;
-    }
     if (idx >= activeQueue.length) {
-      showToast('Não há mais pacientes na fila hoje. Encerre o plantão para ver o resumo.');
+      showToast('Não há mais pacientes na fila hoje.');
       return;
     }
     const pid = activeQueue[idx];
@@ -379,7 +273,7 @@ export default function GameScreen({ doctor, onExit }: Props) {
     } else {
       setOpenNpc(target.id as NpcId);
     }
-  }, [finished, showToast, showBalloon]);
+  }, [finished, showToast, showBalloon, activeQueue]);
 
   const nearIdRef = useRef(nearId);
   nearIdRef.current = nearId;
@@ -391,215 +285,28 @@ export default function GameScreen({ doctor, onExit }: Props) {
   currentIdRef.current = currentId;
 
   const finishCase = useCallback(
-    (caseId: string, score: number, susConfirmed: boolean) => {
-      const kase = getCase(caseId);
-      markStep(caseId, 'escuta');
-      markStep(caseId, 'investigacao');
-      const req = kase.requirements;
-      const doneSteps = caseSteps[caseId];
-      const missingVisita = !!req?.visita && !doneSteps?.visita && !camp.visitedCases.includes(caseId);
-      const missingFicha = !!req?.fichaSUS && !susConfirmed;
-      const missingMatric = !!req?.matriciamento && !doneSteps?.matriciamento;
-      const missingGrupo = !!req?.grupo && !doneSteps?.grupo;
+    (caseId: string, score: number) => {
       setOpenRecord(null);
-      const finalScore = Math.min(100, score + clarityBonusRef.current);
-      if (clarityBonusRef.current > 0) showToast(`+${clarityBonusRef.current} pts de clareza diagnóstica (bônus da visita domiciliar)!`);
-      setClarityBonus(0);
-      setScores((prev) => ({ ...prev, [caseId]: finalScore }));
-      setFinished((prev) => new Set(prev).add(caseId));
+      setScores((prev) => ({ ...prev, [caseId]: score }));
+      markFinished(caseId);
       setQueueIdx((q) => Math.max(q, activeQueue.indexOf(caseId) + 1));
-      setPam(1); // PAM recarrega entre pacientes
       // paciente sai da UBS pela recepção
       setPhase('leaving');
       walkPatientTo(caseId, [CORREDOR_CENTRO, RECEPCAO_PORTA, { x: 12, y: 70 }, { x: 5, y: 85 }], () => setPatientPos((prev) => ({ ...prev, [caseId]: { x: -20, y: -20 } })));
       window.setTimeout(() => setPhase('idle'), 2200);
-
-      const { fichaSUS: _ficha, ...rest } = kase.impact;
-      void _ficha;
-      applyImpacts(rest);
-      if (susConfirmed) {
-        applyImpacts({ fichaSUS: 1 });
-        showToast('Ficha SUS registrada! +1 Ficha para a UBS.');
-      }
-      setIndicators((prev) => ({ ...prev, resolvidos: prev.resolvidos + 1 }));
-      if (kase.impact.vinculo) showToast(`+${kase.impact.vinculo}% Vínculo`);
-
-      // consumo real de medicamentos prescritos na conduta correta
-      if (kase.conduct.find((c) => c.correct)?.meds) {
-        const meds = kase.conduct.find((c) => c.correct)!.meds!;
-        const consumidos: string[] = [];
-        setStockState((prev) => {
-          let next = prev;
-          for (const m of meds) {
-            const sid = stockIdForMedName(m.name);
-            if (sid) {
-              next = consumirMedicamento(next, sid);
-              consumidos.push(UBS_STOCK.find((s) => s.id === sid)?.name ?? sid);
-            }
-          }
-          return next;
-        });
-        setStockMgmt((prev) => ({ ...prev, consumos: [...prev.consumos, ...consumidos] }));
-      }
-
-      // Pontos de Cuidado: a nota do atendimento vira PC permanente
-      const pcGanhos = finalScore;
-      const pcAntes = campRef.current.pc;
-      const pcDepois = pcAntes + pcGanhos;
-      const novosCasos = newlyUnlockedCases(pcAntes, pcDepois, campRef.current.unlockedCases);
-      if (novosCasos.length > 0) {
-        showToast(`Novo caso clínico desbloqueado pelo saldo de PC! Confira em Fases & Conquistas.`);
-      }
-      if (pcGanhos > 0) showToast(`+${pcGanhos} PC (Pontos de Cuidado)`);
-
-      // campanha: XP, demandas do mês e pendências por requisitos não cumpridos
-      const newPendings: MonthPending[] = [];
-      if (missingVisita) {
-        newPendings.push({ kind: 'visita', label: kase.consequences?.semVisita ?? 'Visita domiciliar necessária não realizada' });
-        if (kase.consequences?.semVisita) showToast(kase.consequences.semVisita);
-      }
-      if (missingFicha) {
-        newPendings.push({ kind: 'fichaSUS', label: kase.consequences?.semFicha ?? 'Ficha SUS não concluída' });
-        if (kase.consequences?.semFicha) showToast(kase.consequences.semFicha);
-      }
-      if (missingMatric) {
-        newPendings.push({ kind: 'rede', label: kase.consequences?.semMatriciamento ?? 'Matriciamento não acionado' });
-        if (kase.consequences?.semMatriciamento) showToast(kase.consequences.semMatriciamento);
-      }
-      if (missingGrupo) {
-        newPendings.push({ kind: 'rede', label: kase.consequences?.semGrupo ?? 'Ação coletiva/grupo não realizada' });
-        if (kase.consequences?.semGrupo) showToast(kase.consequences.semGrupo);
-      }
-      setCamp((prev) => ({
-        ...prev,
-        xp: prev.xp + 10 + (finalScore >= 90 ? 25 : 0),
-        pc: pcDepois,
-        pcMes: prev.pcMes + pcGanhos,
-        unlockedCases: Array.from(new Set([...prev.unlockedCases, ...novosCasos])),
-        monthDemands: prev.monthDemands + 1,
-        monthPendings: [...prev.monthPendings, ...newPendings],
-        visitedCases: doneSteps?.visita || missingVisita === false && req?.visita ? Array.from(new Set([...prev.visitedCases, caseId])) : prev.visitedCases,
-        medals: Array.from(new Set([...prev.medals, ...(finalScore >= 90 ? ['acolhimento'] : []), ...(doneSteps?.visita ? ['territorio'] : []), ...(susConfirmed ? ['vigilancia'] : [])])),
-      }));
     },
-    [applyImpacts, showToast, markStep, caseSteps, camp.visitedCases],
+    [markFinished, showToast, walkPatientTo, activeQueue],
   );
-
-  const clarityBonusRef = useRef(0);
-  clarityBonusRef.current = clarityBonus;
 
   const handleTestResult = useCallback((patientId: string, test: string) => {
     setTestResults((prev) => ({ ...prev, [patientId]: TEST_RESULTS[patientId] ?? 'Resultado não disponível.' }));
     void test;
   }, []);
 
-  // Tabela fixa de impactos — escuta multiprofissional (cartões dos registros da equipe)
-  const npcOpenedRef = useRef<Set<string>>(new Set());
-  const [heardCount, setHeardCount] = useState(0);
-  const registerHeard = useCallback((npc: NpcId, impact: CaseImpact) => {
-    const key = `${npc}:${currentIdRef.current ?? 'geral'}`;
-    if (npcOpenedRef.current.has(key)) return;
-    npcOpenedRef.current.add(key);
-    setHeardCount((c) => c + 1);
-    // quantos profissionais distintos já foram ouvidos neste plantão
-    if (npcOpenedRef.current.size >= 3) {
-      setShowTeamMedal(true);
-      setCamp((prev) => ({ ...prev, medals: Array.from(new Set([...prev.medals, 'integracao'])), xp: prev.xp + 15 }));
-    }
-    applyImpacts(impact);
-    showToast('Escuta multiprofissional registrada! Indicadores da equipe atualizados.');
-  }, [applyImpacts, showToast]);
-
   const handleNpcClose = useCallback((npc: NpcId) => {
     setOpenNpc(null);
-    const perNpc: Partial<Record<NpcId, CaseImpact>> = {
-      acs: { vinculo: 4 },
-      dentista: { equipe: 3 },
-      enfermeira: { equipe: 4 },
-    };
-    const impact = perNpc[npc];
-    if (!impact) return;
-    registerHeard(npc, impact);
-  }, [registerHeard]);
-
-  // abre cartões da equipe dentro do prontuário (triagem, ACS, odontologia)
-  const handleTeamBlockOpen = useCallback((npc: NpcId) => {
-    const perNpc: Partial<Record<NpcId, CaseImpact>> = {
-      acs: { vinculo: 4 },
-      dentista: { equipe: 3 },
-      enfermeira: { equipe: 4 },
-    };
-    const impact = perNpc[npc];
-    if (!impact) return;
-    registerHeard(npc, impact);
-  }, [registerHeard]);
-
-  const handleCollective = useCallback(
-    (id: string, result: { title: string; text: string; impacts: CaseImpact }) => {
-      if (camp.monthDemands >= 10) {
-        showToast('Limite de 10 demandas do mês atingido. Feche o mês em "Fases & Conquistas" para continuar.');
-        return;
-      }
-      setOpenCollective(false);
-      setPam((p) => Math.max(0, p - 1));
-      // registra ações de gestão de estoque (1x/mês, sem ganho repetido)
-      if (id === 'reuniao') registerStockAction('reuniao');
-      if (id === 'grupo') registerStockAction('educacao');
-      if (id === 'visita') registerStockAction('visita_gestao');
-      if (id === 'visita') {
-        const target = CASES.find((c) => !finishedRef.current.has(c.id) && c.homeVisit) ?? CASES.find((c) => c.homeVisit);
-        if (target?.homeVisit) {
-          setOpenVisit({ ...target.homeVisit, caseId: target.id } as HomeVisit & { caseId?: string });
-          return;
-        }
-      }
-      if (id === 'matriciamento') {
-        const pending = CASES.find((c) => !finishedRef.current.has(c.id) && c.requirements?.matriciamento);
-        if (pending) markStep(pending.id, 'matriciamento');
-      }
-      if (id === 'grupo') {
-        const pending = CASES.find((c) => !finishedRef.current.has(c.id) && c.requirements?.grupo);
-        if (pending) markStep(pending.id, 'grupo');
-      }
-      if (id === 'reuniao') {
-        setCamp((prev) => ({ ...prev, medals: Array.from(new Set([...prev.medals, 'gestao'])) }));
-        setIndicators((p) => ({ ...p, equipe: clamp(p.equipe + 5) }));
-      }
-      applyImpacts(result.impacts);
-      setCamp((prev) => ({ ...prev, monthDemands: prev.monthDemands + 1 }));
-      showToast(`${result.title} realizada! Indicadores atualizados.`);
-    },
-    [applyImpacts, showToast, camp.monthDemands],
-  );
-
-  // ===== Ações de gestão de estoque (1x por mês cada, sem ganho repetido) =====
-  const stockMgmtRef = useRef(stockMgmt);
-  stockMgmtRef.current = stockMgmt;
-
-  // registra uma das 3 ações de gestão (reunião, educação permanente, visita p/ gestão)
-  const registerStockAction = useCallback((action: StockManagementState['monthActions'][number]) => {
-    if (stockMgmtRef.current.monthActions.includes(action)) return false;
-    setStockMgmt((prev) => ({ ...prev, monthActions: [...prev.monthActions, action] }));
-    return true;
+    void npc;
   }, []);
-
-  const finishedRef = useRef(finished);
-  finishedRef.current = finished;
-
-  const handleVisitComplete = useCallback(
-    (res: { vinculo: number; tip: string }) => {
-      setOpenVisit(null);
-      applyImpacts({ vinculo: res.vinculo });
-      setClarityBonus(5);
-      const pending = CASES.find((c) => !finishedRef.current.has(c.id) && c.homeVisit);
-      if (pending) markStep(pending.id, 'visita');
-      setCamp((prev) => ({ ...prev, visitedCases: Array.from(new Set([...prev.visitedCases, pending?.id ?? ''])).filter(Boolean) }));
-      showToast(res.tip);
-    },
-    [applyImpacts, showToast, markStep],
-  );
-
-  // keyboard removido — movimentação agora é por clique/toque no chão
 
   // proximidade: quem está perto do médico na cena (em %)
   useEffect(() => {
@@ -627,6 +334,10 @@ export default function GameScreen({ doctor, onExit }: Props) {
 
   const caseById = (id: string) => getCase(id);
   const openCase = openRecord ? caseById(openRecord) : null;
+  const queueIdxRef = useRef(queueIdx);
+  queueIdxRef.current = queueIdx;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-sky-100 via-teal-50 to-emerald-50">
@@ -644,58 +355,6 @@ export default function GameScreen({ doctor, onExit }: Props) {
           </div>
 
           <div className="flex flex-1 flex-wrap items-center justify-end gap-x-5 gap-y-2">
-            <Gauge label="Vínculo" value={indicators.vinculo} tone="from-sky-400 to-blue-400" icon={FileText} />
-            <Gauge label="Disponibilidade RENAME na UBS" value={indicators.rename} tone="from-amber-300 to-orange-400" icon={Activity} />
-            <Gauge label="Equipe" value={indicators.equipe} tone="from-violet-400 to-purple-400" icon={Users} />
-            <div className="flex items-center gap-4">
-              <Counter label="Resolvidos" value={`${indicators.resolvidos}/${activeQueue.length}`} tone="from-emerald-400 to-teal-400" icon={ClipboardCheck} />
-              <Counter label="Fichas SUS" value={indicators.fichas} tone="from-rose-400 to-pink-400" icon={FileText} />
-              <Counter label="ICSAPs Evitadas" value={indicators.icsaps} tone="from-teal-400 to-cyan-400" icon={TrendingUp} />
-            </div>
-            <button
-              onClick={() => setOpenCampaign('phases')}
-              className="btn-cartoon flex items-center gap-1.5 px-3.5 py-2 text-xs"
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              Fases & Conquistas ({camp.monthDemands}/10)
-            </button>
-            {camp.monthDemands >= 3 && (
-              <button
-                onClick={() => setOpenCampaign('closing')}
-                className="btn-cartoon flex items-center gap-1.5 px-3.5 py-2 text-xs"
-              >
-                <CalendarClock className="h-3.5 w-3.5" />
-                Fechar o mês
-              </button>
-            )}
-            {/* reposição de estoque: etapa separada, liberada pela Reunião de Equipe */}
-            {stockMgmt.monthActions.includes('reuniao') && (
-              <button
-                onClick={() => {
-                  if (stockMgmt.reposicoesMes >= MAX_REPOSICOES_MES) {
-                    showToast(`Limite de ${MAX_REPOSICOES_MES} solicitações de reposição por mês atingido.`);
-                    return;
-                  }
-                  const { melhorou } = aplicarReposicao(stockState);
-                  setStockState((prev) => aplicarReposicao(prev).stock);
-                  setStockMgmt((prev) => ({ ...prev, reposicoesMes: prev.reposicoesMes + 1 }));
-                  setIndicators((p) => ({ ...p, rename: clamp(p.rename + 15) }));
-                  showToast(`Reposição solicitada! Melhoraram: ${melhorou.join(', ') || 'nenhum item'}.`);
-                }}
-                className="btn-cartoon flex items-center gap-1.5 px-3.5 py-2 text-xs"
-              >
-                <Activity className="h-3.5 w-3.5" />
-                Solicitar reposição ({stockMgmt.reposicoesMes}/{MAX_REPOSICOES_MES})
-              </button>
-            )}
-            <button
-              onClick={() => setOpenCollective(true)}
-              className="btn-cartoon flex items-center gap-1.5 px-3.5 py-2 text-xs"
-            >
-              <Zap className="h-3.5 w-3.5" />
-              Ações Coletivas
-              <span className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] ${pam > 0 ? 'bg-white/25' : 'bg-black/20'}`}>{pam}</span>
-            </button>
             <button onClick={onExit} aria-label="Encerrar plantão" className="rounded-2xl bg-slate-100 hover:bg-red-100 hover:text-red-500 text-slate-500 p-2.5 transition shadow-sm">
               <LogOut className="h-4 w-4" />
             </button>
@@ -792,162 +451,23 @@ export default function GameScreen({ doctor, onExit }: Props) {
         )}
       </main>
 
-      <footer className="md:hidden" />
-
-      {/* modals */}
-      {openCase && (
-        <RecordModal
-          kase={openCase}
-          stock={stockState}
-          teamHeard={heardCount >= 2}
-          onTeamBlockOpen={handleTeamBlockOpen}
-          onReuniao={() => {
-            handleCollective('reuniao', { title: 'Reunião de Equipe & Educação Permanente', text: '', impacts: { rename: 15, equipe: 5 } });
-          }}
-          onClose={() => setOpenRecord(null)}
-          onFinish={finishCase}
-        />
-      )}
-      {openNpc && (
-        <NpcDialog npc={openNpc} onClose={() => handleNpcClose(openNpc)} onTestResult={handleTestResult} testResults={testResults} />
-      )}
-      {openCollective && (
-        <CollectivePanel pam={pam} stockActionsDone={stockMgmt.monthActions} onAction={handleCollective} onClose={() => setOpenCollective(false)} />
-      )}
-      {openVisit && (
-        <HomeVisitScene visit={openVisit} onClose={() => setOpenVisit(null)} onComplete={handleVisitComplete} />
-      )}
-      {openCampaign && (
-        <CampaignModals
-          mode={openCampaign}
-          phase={camp.phase}
-          xp={camp.xp}
-          pc={camp.pc}
-          pcMes={camp.pcMes}
-          unlockedCases={camp.unlockedCases}
-          medals={camp.medals}
-          unlockedItems={camp.unlockedItems}
-          monthLabel={monthLabel(camp.monthIndex)}
-          monthDemands={camp.monthDemands}
-          avgScore={avgScore}
-          fichasSUS={indicators.fichas}
-          icsaps={indicators.icsaps}
-          pendencias={camp.monthPendings.map((p) => p.kind)}
-          estoqueBalanco={{
-            inicial: stockMgmt.inicial,
-            final: disponibilidadeAtual(stockState),
-            consumidos: stockMgmt.consumos,
-            acoesGestao: [...stockMgmt.monthActions],
-            reposicoes: stockMgmt.reposicoesMes,
-            faltas: faltasAtuais(stockState),
-          }}
-          history={camp.history}
-          onClose={() => setOpenCampaign(null)}
-          onAdvanceMonth={() => {
-            const fichaPend = camp.monthPendings.some((p) => p.kind === 'fichaSUS');
-            const estoquePend = camp.monthPendings.some((p) => p.kind === 'estoque');
-            if (fichaPend) setIndicators((p) => ({ ...p, vinculo: clamp(p.vinculo - 5) }));
-            if (estoquePend) setIndicators((p) => ({ ...p, rename: clamp(p.rename - 10) }));
-            const nextPhase = phaseGoalMet(camp, avgScore) ? Math.min(6, camp.phase + 1) : camp.phase;
-            const record = {
-              monthIndex: camp.monthIndex,
-              label: monthLabel(camp.monthIndex),
-              demandas: camp.monthDemands,
-              resolvidos: indicators.resolvidos,
-              fichasSUS: indicators.fichas,
-              icsaps: indicators.icsaps,
-              pcGanhos: camp.pcMes,
-              pcSaldo: camp.pc,
-              media: avgScore,
-              fasesConcluidas: nextPhase > camp.phase ? camp.phase : Math.max(0, camp.phase - 1),
-              novosCasos: camp.unlockedCases.filter((id) => !camp.history.some((h) => h.novosCasos.includes(id))),
-              pendencias: camp.monthPendings,
-              estoque: {
-                inicial: stockMgmt.inicial,
-                final: disponibilidadeAtual(stockState),
-                consumidos: stockMgmt.consumos,
-                acoesGestao: [...stockMgmt.monthActions],
-                reposicoes: stockMgmt.reposicoesMes,
-                faltas: faltasAtuais(stockState),
-              },
-            };
-            setCamp((prev) => ({
-              ...prev,
-              // fases/demandas reiniciam a cada mês; PC, casos desbloqueados e histórico permanecem
-              phase: 1,
-              monthIndex: prev.monthIndex + 1,
-              monthDemands: 0,
-              monthPendings: [],
-              pcMes: 0,
-              pcPrevMonth: prev.pcMes,
-              stockResolved: false,
-              history: [...prev.history, record],
-            }));
-            // reinicia o ciclo de gestão do estoque para o novo mês
-            setStockMgmt({ monthActions: [], reposicoesMes: 0, consumos: [], inicial: disponibilidadeAtual(stockState) });
-            setOpenCampaign(null);
-            // reinicia a fila do dia: pacientes do novo mês voltam disponíveis e a média mensal zera
-            setFinished(new Set());
-            setScores({});
-            setQueueIdx(0);
-            setPatientPos({});
-            setIndicators((p) => ({ ...p, resolvidos: 0 }));
-            showToast('Mês fechado! Fases reiniciadas — seu saldo de PC e casos desbloqueados foram preservados.');
-          }}
-        />
-      )}
-
-      {showTeamMedal && (
-        <TeamworkMedal onEarn={() => setShowTeamMedal(false)} />
-      )}
-
       {/* resumo final do plantão */}
       {allDone && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md overflow-hidden rounded-3xl bg-slate-50 shadow-2xl ring-1 ring-slate-200">
             <div className="bg-gradient-to-r from-teal-400 to-emerald-400 px-5 py-4 text-white">
               <h2 className="text-xl font-extrabold">Fim do Plantão!</h2>
-              <p className="text-sm font-semibold opacity-90">Resumo do desempenho clínico e dos indicadores da UBS</p>
+              <p className="text-sm font-semibold opacity-90">Todos os pacientes da fila foram atendidos</p>
             </div>
             <div className="space-y-4 p-5">
               <div className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 shadow-sm">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-400 text-white shadow">
-                  <Award className="h-6 w-6" />
+                  <CheckCircle2 className="h-6 w-6" />
                 </span>
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Pontuação média dos pacientes</p>
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Pontuação média dos casos</p>
                   <p className="text-2xl font-extrabold text-slate-800">{avgScore}/100</p>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { label: 'Pacientes resolvidos', value: `${indicators.resolvidos}/${activeQueue.length}` },
-                  { label: 'Fichas SUS preenchidas', value: indicators.fichas },
-                  { label: 'ICSAPs evitadas', value: indicators.icsaps },
-                  { label: 'Ações coletivas PAM', value: '1 por turno' },
-                ].map((s) => (
-                  <div key={s.label} className="rounded-2xl bg-white p-3 text-center ring-1 ring-slate-200">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">{s.label}</p>
-                    <p className="text-lg font-extrabold text-slate-700">{s.value}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-2">
-                {[
-                  { label: 'Vínculo', value: indicators.vinculo, tone: 'from-sky-400 to-blue-400' },
-                  { label: 'RENAME', value: indicators.rename, tone: 'from-amber-300 to-orange-400' },
-                  { label: 'Equipe', value: indicators.equipe, tone: 'from-violet-400 to-purple-400' },
-                ].map((g) => (
-                  <div key={g.label}>
-                    <div className="flex justify-between text-xs font-extrabold text-slate-500">
-                      <span>{g.label}</span>
-                      <span>{g.value}%</span>
-                    </div>
-                    <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-200">
-                      <div className={`h-full rounded-full bg-gradient-to-r ${g.tone}`} style={{ width: `${g.value}%` }} />
-                    </div>
-                  </div>
-                ))}
               </div>
               <div className="space-y-1">
                 {activeQueue.map((pid) => (
