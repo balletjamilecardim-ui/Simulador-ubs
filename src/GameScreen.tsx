@@ -308,6 +308,9 @@ export default function GameScreen({ doctor, onExit }: Props) {
     void npc;
   }, []);
 
+  // abre cartões da equipe dentro do prontuário (triagem, ACS, odontologia)
+  const handleTeamBlockOpen = useCallback((_npc: NpcId) => {}, []);
+
   // proximidade: quem está perto do médico na cena (em %)
   useEffect(() => {
     const found = liveEntities.find((e) => near(e, pos, 10));
@@ -450,6 +453,17 @@ export default function GameScreen({ doctor, onExit }: Props) {
           </div>
         )}
       </main>
+
+      {/* modals */}
+      {openCase && (
+        <RecordModal
+          kase={openCase}
+          onTeamBlockOpen={handleTeamBlockOpen}
+          onClose={() => setOpenRecord(null)}
+          onFinish={finishCase}
+        />
+      )}
+      {openNpc && <NpcDialog npc={openNpc} onClose={() => setOpenNpc(null)} onTestResult={handleTestResult} testResults={testResults} />}
 
       {/* resumo final do plantão */}
       {allDone && (
