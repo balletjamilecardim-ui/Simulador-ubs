@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { UbsState } from '@/state/ubsState';
 import { TOTAL_PHASES, attendedCaseIds, patientStatus } from '@/state/ubsState';
 import { CASES, getCase } from '@/gameData';
-import { ClipboardCheck, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, AlertCircle, Stethoscope, Activity } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, AlertCircle, Stethoscope, Activity } from 'lucide-react';
 
 const PHASE_NAMES = ['Fase 1 — Acolhimento', 'Fase 2 — Consultório', 'Fase 3 — Território', 'Fase 4 — Equipe', 'Fase 5 — Rede'];
 
@@ -83,6 +83,7 @@ export default function OverviewPanel({ state }: Props) {
         <StatCard icon={AlertCircle} label="Pendências da unidade" value={openPendings.length} tone="from-rose-400 to-red-400" />
         <StatCard icon={Users} label="Profissionais ouvidos" value={`${teamCount}/3`} tone="from-teal-400 to-cyan-400" />
         <StatCard icon={MapPin} label="Visitas realizadas" value={state.visits.length} tone="from-indigo-400 to-blue-400" />
+        <StatCard icon={ClipboardList} label="Tarefas da equipe em aberto" value={state.teamTasks.filter((t) => t.status !== 'concluída').length} tone="from-fuchsia-400 to-pink-400" />
       </div>
 
       {/* situação dos pacientes */}

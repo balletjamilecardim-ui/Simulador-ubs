@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { NpcId } from '@/types';
 import type { CaseCriteria } from '@/RecordModal';
 import { useUbsState } from '@/state/useUbsState';
-import { CHRONIC_CASES, logEntry, uid } from '@/state/ubsState';
+import { CHRONIC_CASES, logEntry, uid, professionalOf } from '@/state/ubsState';
 import { getCase } from '@/gameData';
 import { Stethoscope, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Award, LogOut, UserRound } from 'lucide-react';
 import GameScreen from '@/GameScreen';
@@ -46,10 +46,10 @@ export default function GameShell({ doctor, onExit }: Props) {
         log.unshift(logEntry('pendente', `Necessidade de retorno registrada para ${patientName.split(' ')[0]}.`));
       }
 
-      // tarefas para outros profissionais da equipe
-      for (const task of kase.teamTasks ?? []) {
-        teamTasks.unshift({ id: uid(), caseId, patientName, text: task, at: now });
-        log.unshift(logEntry('registro', `Tarefa de equipe: ${task}.`));
+      // tarefas para outros profissionais (respeitando atribuições de cada categoria)
+      for (const t of kase.teamTasks ?? []) {
+        teamTasks.unshift({ id: uid(), caseId, patientName, professional: t.professional, text: t.task, status: 'pendente', at: now });
+        log.unshift(logEntry('registro', `Tarefa para ${professionalOf(t.professional).role}: ${t.task}.`));
       }
 
       log.unshift(logEntry('atendimento', `${patientName}: atendimento concluído com pontuação ${score}/100.`));

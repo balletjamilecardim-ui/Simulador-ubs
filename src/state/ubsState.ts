@@ -1,5 +1,33 @@
-import type { NpcId } from '@/types';
+import type { NpcId, TeamProfessionalId } from '@/types';
 import { QUEUE } from '@/gameData';
+
+export type TaskStatus = 'pendente' | 'em andamento' | 'concluída';
+
+export interface TeamTaskRecord {
+  id: string;
+  caseId: string;
+  patientName: string;
+  professional: TeamProfessionalId;
+  text: string;
+  status: TaskStatus;
+  result?: string; // preenchido quando concluída
+  at: string;
+  doneAt?: string;
+}
+
+// Catálogo de profissionais — atribuições reais por categoria (Categ. CBO)
+export const PROFESSIONALS: { id: TeamProfessionalId; name: string; role: string; duties: string; available: boolean }[] = [
+  { id: 'medico', name: 'Médico(a) — você', role: 'Médico(a) da família (clínico)', duties: 'Consulta, diagnóstico, conduta, prescrição e orientações do atendimento.', available: true },
+  { id: 'enfermeiro', name: 'Enf. Paula', role: 'Enfermeiro(a)', duties: 'Consultas de enfermagem, aferição de PA/glicemia, curativos, educação em saúde e grupos de autocuidado.', available: true },
+  { id: 'tecnico', name: 'Tec. Ana (sala de procedimentos)', role: 'Técnico(a) de enfermagem', duties: 'Coleta de material para exames, verificação de sinais, aplicação de medicamentos na UBS.', available: true },
+  { id: 'acs', name: 'ACS do território', role: 'Agente Comunitário de Saúde', duties: 'Visita domiciliar, busca ativa, acompanhamento de adesão, mapeamento do território e saneamento.', available: true },
+  { id: 'dentista', name: 'Dent. Sandra', role: 'Cirurgião(ã)-dentista (eSB)', duties: 'Avaliação e tratamento odontológico, escuta de violência bucal, grupos de higiene oral.', available: true },
+  { id: 'mental', name: 'eMulti / CAPS (saúde mental)', role: 'Equipe matricial de saúde mental', duties: 'Matriciamento de casos, apoio psicossocial, articulação CAPS/CRAS para cuidado em saúde mental.', available: true },
+];
+
+export function professionalOf(id: TeamProfessionalId) {
+  return PROFESSIONALS.find((p) => p.id === id)!;
+}
 
 export interface AttendanceRecord {
   id: string;
@@ -66,7 +94,7 @@ export interface UbsState {
   notes: NoteRecord[];
   pendings: PendingRecord[];
   followUps: string[]; // caseIds em acompanhamento contínuo
-  teamTasks: { id: string; caseId: string; patientName: string; text: string; at: string }[]; // tarefas geradas para outros profissionais
+  teamTasks: TeamTaskRecord[]; // tarefas da equipe multiprofissional
   achievements: string[];
   log: ActivityEntry[];
 }

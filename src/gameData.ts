@@ -75,7 +75,10 @@ export const CASES: ClinicalCase[] = [
     keyPhysical: [1, 2, 3, 7],
     needsReturn: true,
     followUp: 'Retorno em 7 dias para reavaliar PA e adesão; incluir no grupo de hipertensos da UBS.',
-    teamTasks: ['ACS Dona Nazaré: organizar caixa de remédios e visita domiciliar para adesão', 'Enf. Paula: aferir PA nas próximas consultas de enfermagem'],
+    teamTasks: [
+      { professional: 'acs', task: 'Organizar caixa de remédios e visita domiciliar para adesão ao tratamento' },
+      { professional: 'enfermeiro', task: 'Aferir PA nas consultas de enfermagem e reavaliar adesão' },
+    ],
   },
   {
     id: 'lucas',
@@ -112,7 +115,9 @@ export const CASES: ClinicalCase[] = [
     ],
     keyPhysical: [1, 8],
     needsReturn: false,
-    teamTasks: ['ACS Marcos Vinícius: busca ativa de casos febris na rua e mutirão de limpeza'],
+    teamTasks: [
+      { professional: 'acs', task: 'Busca ativa de casos febris na rua e mutirão de limpeza dos focos' },
+    ],
 
     susForm: {
       title: 'Ficha SUS — Dengue (vigilância epidemiológica)',
@@ -184,7 +189,10 @@ export const CASES: ClinicalCase[] = [
       { text: 'Recomendar evitar sair de casa para não segurar a urina no trabalho', feedback: 'Incorreto. Restrição desnecessária; o foco é pausas para urinar e hidratação no trabalho.' },
     ],
     keyPhysical: [1, 5, 6],
-    teamTasks: ['ACS Marcos Vinícius: acionar vigilância sobre qualidade da água na Vila Nova'],
+    teamTasks: [
+      { professional: 'acs', task: 'Acionar vigilância sobre qualidade da água na Vila Nova' },
+      { professional: 'enfermeiro', task: 'Educação em saúde sobre higiene e hidratação na consulta de enfermagem' },
+    ],
 
     susForm: {
       title: 'Ficha SUS — ITU de repetição (atenção territorial)',
@@ -259,7 +267,10 @@ export const CASES: ClinicalCase[] = [
     keyPhysical: [1, 3, 7],
     needsReturn: true,
     followUp: 'Retorno em 15 dias com plano terapêutico; acompanhamento conjunto com CAPS/CRAS.',
-    teamTasks: ['ACS Rosângela: acompanhamento domiciliar semanal e apoio ao plano de segurança', 'eMulti/CAPS: matriciamento do caso'],
+    teamTasks: [
+      { professional: 'acs', task: 'Acompanhamento domiciliar semanal e apoio ao plano de segurança' },
+      { professional: 'mental', task: 'Matriciamento do caso na eMulti/CAPS e construção do plano terapêutico' },
+    ],
 
     susForm: {
       title: 'Ficha SUS — Notificação de Violência Interpessoal',
@@ -333,7 +344,11 @@ export const CASES: ClinicalCase[] = [
     keyPhysical: [1, 2, 4],
     needsReturn: true,
     followUp: 'Retorno quinzenal para TDO e controle de contatos; acompanhamento até alta do RIPE.',
-    teamTasks: ['ACS Rosângela: TDO quinzenal e investigação dos 5 contatos (neto de 4 anos prioritário)', 'Enf. Paula: acompanhamento de efeitos adversos do RIPE'],
+    teamTasks: [
+      { professional: 'acs', task: 'TDO quinzenal e investigação dos 5 contatos domiciliares (neto de 4 anos prioritário)' },
+      { professional: 'enfermeiro', task: 'Acompanhamento de efeitos adversos do RIPE nas consultas de enfermagem' },
+      { professional: 'tecnico', task: 'Coleta de escarro para controle de cura mensal' },
+    ],
 
     susForm: {
       title: 'Ficha SUS — Tuberculose (vigilância + TDO)',

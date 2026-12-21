@@ -16,6 +16,9 @@ export interface SpriteConfig {
 
 export type NpcId = 'enfermeira' | 'acs' | 'dentista';
 
+// Profissionais/equipes que podem receber tarefas (o médico é o jogador)
+export type TeamProfessionalId = 'medico' | 'enfermeiro' | 'tecnico' | 'acs' | 'dentista' | 'mental';
+
 export interface MapEntity {
   id: string;
   kind: 'patient' | 'npc';
@@ -76,10 +79,10 @@ export interface ClinicalCase {
   orientation: Choice[];
   // Sistemas do exame físico pertinentes ao caso (ids 1..8)
   keyPhysical: number[];
-  // Necessidades após o atendimento
+  // Necessidades após o atendimento (tarefas para a equipe, com profissional responsável)
   needsReturn?: boolean;
   followUp?: string;
-  teamTasks?: string[];
+  teamTasks?: { professional: TeamProfessionalId; task: string }[];
   susForm?: SusForm;
   // Respostas por pergunta individual (chave: "categoriaId:pergunta", valor: resposta)
   anamnesis: Record<string, string>;
