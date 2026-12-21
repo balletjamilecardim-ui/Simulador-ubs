@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { NpcId } from '@/types';
 import type { CaseCriteria } from '@/RecordModal';
 import { useUbsState } from '@/state/useUbsState';
-import { CHRONIC_CASES, logEntry, uid, professionalOf } from '@/state/ubsState';
+import { CHRONIC_CASES, logEntry, uid, professionalOf, resetUbsState } from '@/state/ubsState';
 import { getCase } from '@/gameData';
-import { Stethoscope, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Award, LogOut, UserRound } from 'lucide-react';
+import { Stethoscope, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Award, LogOut, UserRound, RotateCcw } from 'lucide-react';
 import GameScreen from '@/GameScreen';
 import OverviewPanel from '@/panels/OverviewPanel';
 import { TeamPanel, FollowUpPanel, TerritoryPanel, CollectiveActionsPanel, RecordsPanel, ProgressPanel } from '@/panels/AreaPanels';
@@ -24,11 +24,18 @@ const AREAS: { id: AreaId; label: string; icon: typeof Users }[] = [
 interface Props {
   doctor: { name: string; gender: 'm' | 'f' };
   onExit: () => void;
+  userKey: string;
 }
 
-export default function GameShell({ doctor, onExit }: Props) {
+export default function GameShell({ doctor, onExit, userKey }: Props) {
   const [area, setArea] = useState<AreaId>('atendimentos');
   const [state, update] = useUbsState();
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const resetProfile = () => {
+    update(() => resetUbsState(userKey));
+    setConfirmReset(false);
+  };
 
   const handleCaseFinished = (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => {
     const kase = getCase(caseId);
@@ -93,6 +100,14 @@ export default function GameShell({ doctor, onExit }: Props) {
           </div>
           <div className="flex items-center gap-3">
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-700 ring-1 ring-amber-200">{state.pc} PC</span>
+            <button
+              onClick={() => setConfirmReset((v) => !v)}
+              title="Reiniciar perfil desta conta"
+              aria-label="Reiniciar perfil"
+              className="rounded-2xl bg-slate-100 p-2.5 text-slate-500 shadow-sm transition hover:bg-amber-100 hover:text-amber-600"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
             <button onClick={onExit} aria-label="Encerrar plantão" className="rounded-2xl bg-slate-100 hover:bg-red-100 hover:text-red-500 text-slate-500 p-2.5 transition shadow-sm">
               <LogOut className="h-4 w-4" />
             </button>
@@ -121,6 +136,26 @@ export default function GameShell({ doctor, onExit }: Props) {
           })}
         </div>
       </nav>
+
+      {/* confirmação de reinício de perfil */}
+      {confirmReset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
+            <p className="text-lg font-extrabold text-slate-800">Reiniciar perfil?</p>
+            <p className="mt-2 text-sm text-slate-500 leading-relaxed">
+              Isso apaga PC, atendimentos, tarefas e registros <strong>desta conta</strong>. As outras contas não são afetadas. Essa ação não pode ser desfeita.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button onClick={resetProfile} className="flex-1 rounded-2xl bg-rose-500 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-rose-600 active:scale-[0.98]">
+                Sim, apagar e recomeçar
+              </button>
+              <button onClick={() => setConfirmReset(false)} className="flex-1 rounded-2xl bg-slate-100 px-4 py-2.5 text-sm font-extrabold text-slate-500 transition hover:bg-slate-200">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col">
         {area === 'atendimentos' && (

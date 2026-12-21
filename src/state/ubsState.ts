@@ -1,5 +1,6 @@
 import type { NpcId, TeamProfessionalId } from '@/types';
 import { QUEUE } from '@/gameData';
+import { profileKey as profileStorageKey } from './auth';
 
 export type TaskStatus = 'pendente' | 'em andamento' | 'concluída';
 
@@ -101,7 +102,11 @@ export interface UbsState {
   log: ActivityEntry[];
 }
 
-const STORAGE_KEY = 'ubs-central-state-v1';
+const STORAGE_KEY_BASE = 'ubs-central-state-v1';
+
+export function profileStorageKey(userKey: string | null): string {
+  return userKey ? `${STORAGE_KEY_BASE}:${userKey}` : STORAGE_KEY_BASE;
+}
 
 export const TOTAL_PHASES = 5;
 
@@ -142,9 +147,9 @@ export function defaultUbsState(): UbsState {
   };
 }
 
-export function loadUbsState(): UbsState {
+export function loadUbsState(userKey: string | null = null): UbsState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(profileStorageKey(userKey));
     if (!raw) return defaultUbsState();
     const parsed = { ...defaultUbsState(), ...(JSON.parse(raw) as Partial<UbsState>) };
     // migração: tarefas salvas antes do quadro multiprofissional não têm status/professional
@@ -161,12 +166,22 @@ export function loadUbsState(): UbsState {
   }
 }
 
-export function saveUbsState(state: UbsState) {
+export function saveUbsState(state: UbsState, userKey: string | null = null) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(profileStorageKey(userKey), JSON.stringify(state));
   } catch {
     /* armazenamento indisponível: segue em memória */
   }
+}
+
+// Apaga o save da conta logada (botão "Reiniciar perfil") e devolve o estado padrão
+export function resetUbsState(userKey: string): UbsState {
+  try {
+    localStorage.removeItem(profileStorageKey(userKey));
+  } catch {
+    /* armazenamento indisponível */
+  }
+  return defaultUbsState();
 }
 
 // Avalia conquistas sobre o estado e devolve o estado atualizado (com log das novas)
