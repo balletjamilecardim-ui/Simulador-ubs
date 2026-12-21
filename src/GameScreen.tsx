@@ -37,6 +37,8 @@ interface Props {
   embedded?: boolean;
   onCaseFinished?: (caseId: string, score: number, susConfirmed: boolean, criteria: CaseCriteria) => void;
   onTeamHeard?: (npc: NpcId) => void;
+  // pacientes já concluídos no save da conta (retoma a fila do próximo pendente)
+  initialCompleted?: string[];
 }
 
 type Phase = 'idle' | 'calling' | 'walking' | 'inConsult' | 'leaving';
@@ -49,7 +51,7 @@ const TEST_RESULTS: Record<string, string> = {
   raimundo: 'Teste Rápido HIV: Não reagente. Baciloscopia e TRM-TB disponíveis no prontuário.',
 };
 
-export default function GameScreen({ doctor, onExit, embedded = false, onCaseFinished, onTeamHeard }: Props) {
+export default function GameScreen({ doctor, onExit, embedded = false, onCaseFinished, onTeamHeard, initialCompleted = [] }: Props) {
   const [pos, setPos] = useState<Pt>(DOCTOR_START);
   const [dir, setDir] = useState<Dir>('down');
   const [walking, setWalking] = useState(false);
@@ -61,8 +63,13 @@ export default function GameScreen({ doctor, onExit, embedded = false, onCaseFin
   const [toast, setToast] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, string>>({});
 
-  const [queueIdx, setQueueIdx] = useState(0);
-  const [finished, setFinished] = useState<Set<string>>(new Set());
+  const [queueIdx, setQueueIdx] = useState(() => {
+    // retoma a fila do primeiro paciente ainda NÃO concluído no save da conta
+    const done = new Set(initialCompleted);
+    const idx = QUEUE.findIndex((id) => !done.has(id));
+    return idx === -1 ? QUEUE.length : idx;
+  });
+  const [finished, setFinished] = useState<Set<string>>(() => new Set(initialCompleted));
   const [scores, setScores] = useState<Record<string, number>>({});
   const [phase, setPhase] = useState<Phase>('idle');
   const [patientPos, setPatientPos] = useState<Record<string, Pt>>({});

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { NpcId } from '@/types';
 import type { CaseCriteria } from '@/RecordModal';
 import { useUbsState } from '@/state/useUbsState';
-import { CHRONIC_CASES, logEntry, uid, professionalOf, resetUbsState } from '@/state/ubsState';
+import { CHRONIC_CASES, logEntry, uid, professionalOf, resetUbsState, attendedCaseIds } from '@/state/ubsState';
 import { getCase } from '@/gameData';
 import { Stethoscope, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Award, LogOut, UserRound, RotateCcw } from 'lucide-react';
 import GameScreen from '@/GameScreen';
@@ -159,7 +159,15 @@ export default function GameShell({ doctor, onExit, userKey }: Props) {
 
       <div className="flex flex-1 flex-col">
         {area === 'atendimentos' && (
-          <GameScreen doctor={doctor} onExit={onExit} onCaseFinished={handleCaseFinished} onTeamHeard={handleTeamHeard} embedded />
+          <GameScreen
+            key={`game-${attendedCaseIds(state).join(',')}`}
+            doctor={doctor}
+            onExit={onExit}
+            onCaseFinished={handleCaseFinished}
+            onTeamHeard={handleTeamHeard}
+            embedded
+            initialCompleted={attendedCaseIds(state)}
+          />
         )}
         {area === 'equipe' && <TeamPanel state={state} update={update} />}
         {area === 'vinculo' && <FollowUpPanel state={state} update={update} />}

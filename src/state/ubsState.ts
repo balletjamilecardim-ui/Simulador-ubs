@@ -1,6 +1,5 @@
 import type { NpcId, TeamProfessionalId } from '@/types';
 import { QUEUE } from '@/gameData';
-import { profileKey as profileStorageKey } from './auth';
 
 export type TaskStatus = 'pendente' | 'em andamento' | 'concluída';
 
@@ -104,7 +103,7 @@ export interface UbsState {
 
 const STORAGE_KEY_BASE = 'ubs-central-state-v1';
 
-export function profileStorageKey(userKey: string | null): string {
+function profileStorageKey(userKey: string | null): string {
   return userKey ? `${STORAGE_KEY_BASE}:${userKey}` : STORAGE_KEY_BASE;
 }
 
