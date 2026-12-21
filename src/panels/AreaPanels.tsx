@@ -193,9 +193,9 @@ export function TeamPanel({ state, update }: PanelProps) {
         ) : (
           <div className="space-y-2">
             {state.teamTasks.map((t) => {
-              const meta = STATUS_META[t.status];
+              const meta = STATUS_META[t.status] ?? STATUS_META['pendente'];
               const StatusIcon = meta.icon;
-              const prof = professionalOf(t.professional);
+              const prof = professionalOf(t.professional) ?? PROFESSIONALS[0];
               return (
                 <div key={t.id} className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-200 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">

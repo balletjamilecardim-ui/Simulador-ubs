@@ -144,7 +144,16 @@ export function loadUbsState(): UbsState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultUbsState();
-    return { ...defaultUbsState(), ...(JSON.parse(raw) as Partial<UbsState>) };
+    const parsed = { ...defaultUbsState(), ...(JSON.parse(raw) as Partial<UbsState>) };
+    // migração: tarefas salvas antes do quadro multiprofissional não têm status/professional
+    const validStatuses = new Set(['pendente', 'em andamento', 'concluída']);
+    const validPros = new Set(PROFESSIONALS.map((p) => p.id));
+    parsed.teamTasks = (parsed.teamTasks ?? []).map((t) => ({
+      ...t,
+      professional: validPros.has(t.professional) ? t.professional : 'acs',
+      status: validStatuses.has(t.status) ? t.status : 'pendente',
+    }));
+    return parsed;
   } catch {
     return defaultUbsState();
   }
