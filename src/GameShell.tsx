@@ -46,9 +46,11 @@ export default function GameShell({ doctor, onExit }: Props) {
         log.unshift(logEntry('pendente', `Necessidade de retorno registrada para ${patientName.split(' ')[0]}.`));
       }
 
-      // tarefas para outros profissionais (respeitando atribuições de cada categoria)
+      // tarefas para outros profissionais (respeitando atribuições; sem duplicar as já realizadas)
+      const existing = new Set(prev.teamTasks.map((t) => `${t.caseId}|${t.text}`));
       for (const t of kase.teamTasks ?? []) {
-        teamTasks.unshift({ id: uid(), caseId, patientName, professional: t.professional, text: t.task, status: 'pendente', at: now });
+        if (existing.has(`${caseId}|${t.task}`)) continue;
+        teamTasks.unshift({ id: uid(), caseId, patientName, professional: t.professional, text: t.task, complex: t.complex, status: 'pendente', at: now });
         log.unshift(logEntry('registro', `Tarefa para ${professionalOf(t.professional).role}: ${t.task}.`));
       }
 

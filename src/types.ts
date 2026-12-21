@@ -82,7 +82,7 @@ export interface ClinicalCase {
   // Necessidades após o atendimento (tarefas para a equipe, com profissional responsável)
   needsReturn?: boolean;
   followUp?: string;
-  teamTasks?: { professional: TeamProfessionalId; task: string }[];
+  teamTasks?: { professional: TeamProfessionalId; task: string; complex?: boolean }[];
   susForm?: SusForm;
   // Respostas por pergunta individual (chave: "categoriaId:pergunta", valor: resposta)
   anamnesis: Record<string, string>;

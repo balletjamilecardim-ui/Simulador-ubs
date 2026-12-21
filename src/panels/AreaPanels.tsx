@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { TeamProfessionalId } from '@/types';
-import type { UbsState, TaskStatus, TeamTaskRecord } from '@/state/ubsState';
+import type { UbsState, TeamTaskRecord } from '@/state/ubsState';
 import { ACHIEVEMENTS, PROFESSIONALS, professionalOf, attendedCaseIds, uid, logEntry } from '@/state/ubsState';
 import { CASES, getCase } from '@/gameData';
-import { Award, CheckCircle2, Stethoscope, ClipboardList, Activity, Clock, PlayCircle, Lock, Users, UserRoundCheck, MapPin, Sparkles, NotebookText, Plus, Flag, Search } from 'lucide-react';
+import {
+  Award, CheckCircle2, Stethoscope, ClipboardList, Activity, Lock, Users, UserRoundCheck,
+  MapPin, Sparkles, NotebookText, Plus, Flag, Search, Clock, PlayCircle, ChevronDown, Wrench,
+} from 'lucide-react';
 
 interface PanelProps {
   state: UbsState;
@@ -40,87 +43,275 @@ const RESULT_FOR_TASK: Record<string, string> = {
   'Coleta de escarro para controle de cura mensal': 'Coleta de escarro realizada: BAAR negativo no 2º mês de tratamento. Evolução compatível com cura, conforme cronograma do RIPE.',
 };
 
-function section(active: boolean) {
-  return `flex min-w-fit flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs md:text-sm font-bold transition ${
-    active ? 'text-teal-600 bg-teal-50 border-b-4 border-teal-400' : 'text-slate-400 hover:text-slate-600'
-  }`;
+function resultFor(text: string): string {
+  return RESULT_FOR_TASK[text] ?? 'Atividade concluída sem intercorrências; informações registradas no histórico do paciente.';
 }
 
-// ===== Equipe de saúde (quadro de tarefas multiprofissionais) =====
-export function TeamPanel({ state, update }: PanelProps) {
-  const [caseId, setCaseId] = useState('');
-  const [professional, setProfessional] = useState('');
-  const [taskText, setTaskText] = useState('');
-  const [openResults, setOpenResults] = useState<Set<string>>(new Set());
+// Atividade interativa das tarefas complexas: passos que o jogador executa em sequência
+const COMPLEX_STEPS: Record<string, string[]> = {
+  'Organizar caixa de remédios e visita domiciliar para adesão ao tratamento': [
+    'Visitar o domicílio do Sr. José e verificar os medicamentos que ele tem em casa.',
+    'Organizar a caixa de remédios com os horários de cada dose do dia.',
+    'Explicar a importância de não parar o anti-hipertensivo e agendar a retirada mensal na UBS.',
+  ],
+  'Busca ativa de casos febris na rua e mutirão de limpeza dos focos': [
+    'Percorrer a rua e investigar casas com pessoas com febre na última semana.',
+    'Mapear focos de água parada nas palafitas e quintais.',
+    'Organizar o mutirão de limpeza com a comunidade e registrar os focos eliminados.',
+  ],
+  'Acompanhamento domiciliar semanal e apoio ao plano de segurança': [
+    'Fazer a visita semanal à Camila e escutar como está a situação de casa e da rua.',
+    'Revisar o plano de segurança com ela (contatos de emergência, para onde ir em crise).',
+    'Registrar a situação e comunicar o médico se houver agravamento.',
+  ],
+  'Matriciamento do caso na eMulti/CAPS e construção do plano terapêutico': [
+    'Discutir o caso de Camila com a equipe da eMulti/CAPS.',
+    'Avaliar a necessidade de acompanhamento psicológico no CAPS.',
+    'Construir o Plano Terapêutico Singular em conjunto com a paciente e a família.',
+  ],
+  'TDO quinzenal e investigação dos 5 contatos domiciliares (neto de 4 anos prioritário)': [
+    'Acompanhar a toma supervisionada dos medicamentos do Sr. Raimundo (TDO).',
+    'Visitar o domicílio e investigar os 5 contatos, começando pelo neto de 4 anos.',
+    'Encaminhar os contatos sintomáticos para baciloscopia na UBS.',
+  ],
+  'Coleta de escarro para controle de cura mensal': [
+    'Orientar o Sr. Raimundo sobre a coleta correta do escarro (junto, pela manhã).',
+    'Coletar a amostra e encaminhar ao laboratório.',
+    'Registrar o resultado no prontuário e comunicar a equipe de enfermagem.',
+  ],
+};
 
-  const STATUS_META: Record<TaskStatus, { tone: string; icon: typeof Users }> = {
-    'pendente': { tone: 'bg-slate-100 text-slate-500', icon: Clock },
-    'em andamento': { tone: 'bg-sky-100 text-sky-700', icon: PlayCircle },
-    'concluída': { tone: 'bg-emerald-100 text-emerald-700', icon: CheckCircle2 },
+function stepsFor(t: TeamTaskRecord): string[] {
+  return COMPLEX_STEPS[t.text] ?? [
+    `Planejar a atividade: ${t.text}`,
+    'Executar a atividade com o(a) paciente no território/UBS.',
+    'Registrar as informações obtidas para a equipe.',
+  ];
+}
+
+const PRIORITY_META: Record<string, string> = {
+  alta: 'bg-rose-100 text-rose-700',
+  media: 'bg-amber-100 text-amber-700',
+  baixa: 'bg-slate-100 text-slate-500',
+};
+
+function priorityOf(t: TeamTaskRecord): keyof typeof PRIORITY_META {
+  if (t.priority) return t.priority;
+  if (t.caseId === 'raimundo' || t.caseId === 'jose') return 'alta';
+  if (t.caseId === 'camila') return 'media';
+  return 'baixa';
+}
+
+// ===== Equipe de saúde: cada profissional é uma central de execução =====
+export function TeamPanel({ state, update }: PanelProps) {
+  const [selectedPro, setSelectedPro] = useState<TeamProfessionalId | null>(null);
+  const [activeTask, setActiveTask] = useState<TeamTaskRecord | null>(null); // atividade aberta (tarefa complexa)
+  const [stepDone, setStepDone] = useState<Set<number>>(new Set());
+  const [simpleConfirm, setSimpleConfirm] = useState<TeamTaskRecord | null>(null); // resumo da tarefa simples
+  const [caseId, setCaseId] = useState('');
+  const [taskText, setTaskText] = useState('');
+  const [taskPro, setTaskPro] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+
+  const attended = attendedCaseIds(state);
+
+  const completeTask = (t: TeamTaskRecord) => {
+    const now = new Date().toISOString();
+    const result = resultFor(t.text);
+    update((prev) => ({
+      ...prev,
+      teamTasks: prev.teamTasks.map((x) => (x.id === t.id ? { ...x, status: 'concluída', result, doneAt: now } : x)),
+      pc: prev.pc + 1,
+      log: [logEntry('registro', `Tarefa concluída (${professionalOf(t.professional).role}): ${t.text} — registrado no histórico do paciente.`), ...prev.log],
+    }));
+    setActiveTask(null);
+    setSimpleConfirm(null);
+    setStepDone(new Set());
+  };
+
+  const startTask = (t: TeamTaskRecord) => {
+    // pendente -> em andamento, e abre a atividade (complexa) ou o resumo (simples) direto
+    update((prev) => ({
+      ...prev,
+      teamTasks: prev.teamTasks.map((x) => (x.id === t.id && x.status === 'pendente' ? { ...x, status: 'em andamento' } : x)),
+      log: [logEntry('registro', `Tarefa em andamento (${professionalOf(t.professional).role}): ${t.text}`), ...prev.log],
+    }));
+    setStepDone(new Set());
+    if (t.complex) setActiveTask(t);
+    else setSimpleConfirm(t);
   };
 
   const addTask = () => {
     const text = taskText.trim();
-    if (!caseId || !professional || !text) return;
+    if (!caseId || !taskPro || !text) return;
     const patientName = getCase(caseId).name;
     update((prev) => ({
       ...prev,
       teamTasks: [
-        { id: uid(), caseId, patientName, professional: professional as TeamProfessionalId, text, status: 'pendente', at: new Date().toISOString() },
+        { id: uid(), caseId, patientName, professional: taskPro as TeamProfessionalId, text, status: 'pendente', at: new Date().toISOString() },
         ...prev.teamTasks,
       ],
-      log: [logEntry('registro', `Tarefa solicitada a ${professionalOf(professional as TeamProfessionalId).role} para ${patientName.split(' ')[0]}: ${text}`), ...prev.log],
+      log: [logEntry('registro', `Tarefa solicitada a ${professionalOf(taskPro as TeamProfessionalId).role} para ${patientName.split(' ')[0]}: ${text}`), ...prev.log],
     }));
     setTaskText('');
     setCaseId('');
-    setProfessional('');
+    setTaskPro('');
   };
 
-  const advanceTask = (t: TeamTaskRecord) => {
-    const now = new Date().toISOString();
-    if (t.status === 'pendente') {
-      update((prev) => ({
-        ...prev,
-        teamTasks: prev.teamTasks.map((x) => (x.id === t.id ? { ...x, status: 'em andamento' } : x)),
-        log: [logEntry('registro', `Tarefa em andamento (${professionalOf(t.professional).role}): ${t.text}`), ...prev.log],
-      }));
-    } else if (t.status === 'em andamento') {
-      const result = RESULT_FOR_TASK[t.text] ?? 'Atividade concluída sem intercorrências; informações registradas no histórico do paciente.';
-      update((prev) => ({
-        ...prev,
-        teamTasks: prev.teamTasks.map((x) => (x.id === t.id ? { ...x, status: 'concluída', result, doneAt: now } : x)),
-        pc: prev.pc + 1,
-        log: [logEntry('registro', `Tarefa concluída (${professionalOf(t.professional).role}): ${t.text} — resultado registrado no histórico do paciente.`), ...prev.log],
-      }));
-    }
-  };
+  const openTasks = (pid: TeamProfessionalId, filter: (t: TeamTaskRecord) => boolean) =>
+    state.teamTasks.filter((t) => t.professional === pid && filter(t));
 
-  const toggleResult = (id: string) => {
-    setOpenResults((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  // ===== Central de execução de um profissional selecionado =====
+  if (selectedPro) {
+    const prof = professionalOf(selectedPro);
+    const pendentes = openTasks(selectedPro, (t) => t.status === 'pendente');
+    const andamento = openTasks(selectedPro, (t) => t.status === 'em andamento');
+    const concluidas = openTasks(selectedPro, (t) => t.status === 'concluída');
 
-  const attended = attendedCaseIds(state);
-  const taskCounts = {
-    pendente: state.teamTasks.filter((t) => t.status === 'pendente').length,
-    andamento: state.teamTasks.filter((t) => t.status === 'em andamento').length,
-    concluida: state.teamTasks.filter((t) => t.status === 'concluída').length,
-  };
+    const TaskCard = ({ t }: { t: TeamTaskRecord }) => {
+      const prio = priorityOf(t);
+      return (
+        <div className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-200 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${PRIORITY_META[prio]}`}>prioridade {prio}</span>
+              {t.complex && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">atividade interativa</span>}
+              {t.status === 'em andamento' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold text-sky-700">em andamento</span>}
+            </div>
+            {t.status !== 'concluída' && (
+              <button onClick={() => startTask(t)} className="btn-cartoon px-3.5 py-1.5 text-xs">
+                Realizar atividade
+              </button>
+            )}
+          </div>
+          <p className="mt-2 text-sm font-extrabold text-slate-700">{t.text}</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Paciente: <strong>{t.patientName}</strong> — situação: {t.status}
+          </p>
+          {t.status === 'concluída' && t.result && (
+            <p className="mt-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100">{t.result}</p>
+          )}
+        </div>
+      );
+    };
 
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-4 p-3 md:p-4">
+        {/* cabeçalho do profissional */}
+        <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200 shadow-sm">
+          <div className="bg-gradient-to-r from-teal-400 to-emerald-400 px-5 py-4 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold">{prof.name}</h2>
+                <p className="text-xs font-semibold opacity-90">{prof.role}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-white/25 px-3 py-1 text-xs font-extrabold">{pendentes.length} pendente(s)</span>
+                <button onClick={() => { setSelectedPro(null); setActiveTask(null); setSimpleConfirm(null); }} className="rounded-full bg-white/25 hover:bg-white/40 px-3 py-1 text-xs font-extrabold transition">
+                  Voltar
+                </button>
+              </div>
+            </div>
+          </div>
+          <p className="px-5 py-3 text-xs text-slate-500 leading-snug"><strong>Atribuições:</strong> {prof.duties}</p>
+        </div>
+
+        {/* ATIVIDADE ABERTA (tarefa complexa): passos interativos */}
+        {activeTask && (
+          <PanelShell icon={Wrench} title="Atividade em execução">
+            <p className="text-sm font-extrabold text-slate-700">{activeTask.text}</p>
+            <p className="text-xs text-slate-500">Paciente: <strong>{activeTask.patientName}</strong></p>
+            <div className="mt-3 space-y-2">
+              {stepsFor(activeTask).map((s, i) => {
+                const done = stepDone.has(i);
+                return (
+                  <button
+                    key={i}
+                    onClick={() => !done && setStepDone((prev) => new Set(prev).add(i))}
+                    disabled={done}
+                    className={`flex w-full items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm ring-1 transition ${
+                      done ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-slate-50 text-slate-600 ring-slate-200 hover:bg-teal-50 hover:ring-teal-200'
+                    }`}
+                  >
+                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold ${done ? 'bg-emerald-400 text-white' : 'bg-slate-300 text-white'}`}>
+                      {done ? '✓' : i + 1}
+                    </span>
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+            {stepDone.size === stepsFor(activeTask).length && (
+              <div className="mt-3 rounded-2xl bg-emerald-50 p-3.5 ring-1 ring-emerald-200">
+                <p className="text-sm font-bold text-emerald-900">Atividade finalizada. O sistema registra a conclusão automaticamente.</p>
+                <button onClick={() => completeTask(activeTask)} className="btn-cartoon mt-2 w-full px-4 py-2.5 text-sm">
+                  Finalizar tarefa
+                </button>
+              </div>
+            )}
+          </PanelShell>
+        )}
+
+        {/* RESUMO (tarefa simples): informações + execução direta */}
+        {simpleConfirm && !activeTask && (
+          <PanelShell icon={PlayCircle} title="Atividade rápida">
+            <p className="text-sm font-extrabold text-slate-700">{simpleConfirm.text}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Paciente: <strong>{simpleConfirm.patientName}</strong> — {professionalOf(simpleConfirm.professional).duties}
+            </p>
+            <p className="mt-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200">
+              {resultFor(simpleConfirm.text)}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => completeTask(simpleConfirm)} className="btn-cartoon flex-1 px-4 py-2.5 text-sm">
+                Confirmar execução
+              </button>
+              <button onClick={() => setSimpleConfirm(null)} className="rounded-2xl bg-slate-100 px-4 py-2.5 text-sm font-extrabold text-slate-500 hover:bg-slate-200 transition">
+                Deixar pendente
+              </button>
+            </div>
+          </PanelShell>
+        )}
+
+        {/* pendentes e em andamento */}
+        <PanelShell icon={Clock} title={`Tarefas pendentes (${pendentes.length + andamento.length})`}>
+          {pendentes.length + andamento.length === 0 ? (
+            <Empty text="Nenhuma tarefa pendente para este profissional." />
+          ) : (
+            <div className="space-y-2">
+              {[...andamento, ...pendentes].map((t) => <TaskCard key={t.id} t={t} />)}
+            </div>
+          )}
+        </PanelShell>
+
+        {/* histórico de concluídas */}
+        <PanelShell icon={CheckCircle2} title={`Concluídas (${concluidas.length})`}>
+          {concluidas.length === 0 ? (
+            <Empty text="Nenhuma tarefa concluída ainda por este profissional." />
+          ) : (
+            <div className="space-y-2">
+              {concluidas.map((t) => <TaskCard key={t.id} t={t} />)}
+            </div>
+          )}
+        </PanelShell>
+      </div>
+    );
+  }
+
+  // ===== Lista de profissionais (centrais) =====
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 p-3 md:p-4">
-      {/* profissionais com disponibilidade e atribuições */}
-      <PanelShell icon={Users} title="Profissionais da equipe">
+      <PanelShell icon={Users} title="Profissionais da equipe — selecione para executar tarefas">
         <div className="grid gap-2.5 sm:grid-cols-2">
           {PROFESSIONALS.map((p) => {
-            const openTasks = state.teamTasks.filter((t) => t.professional === p.id && t.status !== 'concluída').length;
-            const doneTasks = state.teamTasks.filter((t) => t.professional === p.id && t.status === 'concluída').length;
+            const open = state.teamTasks.filter((t) => t.professional === p.id && t.status !== 'concluída').length;
+            const done = state.teamTasks.filter((t) => t.professional === p.id && t.status === 'concluída').length;
             return (
-              <div key={p.id} className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-100">
+              <button
+                key={p.id}
+                onClick={() => setSelectedPro(p.id)}
+                className="rounded-2xl bg-slate-50 p-3.5 text-left ring-1 ring-slate-100 transition hover:ring-2 hover:ring-teal-300 hover:bg-teal-50/50"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-slate-700">{p.name}</p>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${p.available ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-400'}`}>
@@ -129,17 +320,20 @@ export function TeamPanel({ state, update }: PanelProps) {
                 </div>
                 <p className="text-xs font-bold text-teal-600">{p.role}</p>
                 <p className="mt-1 text-xs text-slate-500 leading-snug">{p.duties}</p>
-                <div className="mt-2 flex gap-1.5">
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">{openTasks} pendente(s)</span>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">{doneTasks} concluída(s)</span>
+                <div className="mt-2 flex items-center gap-1.5">
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${open > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-400'}`}>
+                    {open} pendente(s)
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">{done} concluída(s)</span>
+                  <ChevronDown className="ml-auto h-4 w-4 -rotate-90 text-slate-300" />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       </PanelShell>
 
-      {/* solicitar participação de profissional */}
+      {/* solicitar participação (com prioridade) */}
       <PanelShell icon={Plus} title="Solicitar participação de profissional">
         <p className="mb-3 text-xs text-slate-500">
           Solicite tarefas com base nas necessidades reais dos pacientes atendidos, respeitando as atribuições de cada categoria.
@@ -156,7 +350,7 @@ export function TeamPanel({ state, update }: PanelProps) {
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-extrabold uppercase tracking-wide text-slate-400">Profissional</span>
-            <select value={professional} onChange={(e) => setProfessional(e.target.value)} className="w-full rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 ring-1 ring-slate-200 focus:outline-teal-400">
+            <select value={taskPro} onChange={(e) => setTaskPro(e.target.value)} className="w-full rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 ring-1 ring-slate-200 focus:outline-teal-400">
               <option value="">Selecione...</option>
               {PROFESSIONALS.filter((p) => p.id !== 'medico' && p.available).map((p) => (
                 <option key={p.id} value={p.id}>{p.name} — {p.role}</option>
@@ -173,61 +367,12 @@ export function TeamPanel({ state, update }: PanelProps) {
           />
           <button
             onClick={addTask}
-            disabled={!caseId || !professional || !taskText.trim()}
-            className={`btn-cartoon flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm ${!caseId || !professional || !taskText.trim() ? 'opacity-40 cursor-not-allowed' : ''}`}
+            disabled={!caseId || !taskPro || !taskText.trim()}
+            className={`btn-cartoon flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm ${!caseId || !taskPro || !taskText.trim() ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             <Plus className="h-4 w-4" /> Solicitar
           </button>
         </div>
-      </PanelShell>
-
-      {/* quadro de tarefas */}
-      <PanelShell icon={ClipboardList} title="Quadro de tarefas da equipe">
-        <div className="mb-3 flex flex-wrap gap-2">
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-extrabold text-slate-500">{taskCounts.pendente} pendente(s)</span>
-          <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-700">{taskCounts.andamento} em andamento</span>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-700">{taskCounts.concluida} concluída(s)</span>
-        </div>
-        {state.teamTasks.length === 0 ? (
-          <Empty text="Nenhuma tarefa ainda. Finalize atendimentos (tarefas automáticas) ou solicite acima a participação de um profissional." />
-        ) : (
-          <div className="space-y-2">
-            {state.teamTasks.map((t) => {
-              const meta = STATUS_META[t.status] ?? STATUS_META['pendente'];
-              const StatusIcon = meta.icon;
-              const prof = professionalOf(t.professional) ?? PROFESSIONALS[0];
-              return (
-                <div key={t.id} className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-200 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${meta.tone}`}>
-                      <StatusIcon className="h-3.5 w-3.5" /> {t.status.toUpperCase()}
-                    </span>
-                    {t.status !== 'concluída' && (
-                      <button onClick={() => advanceTask(t)} className="btn-cartoon px-3 py-1 text-[11px]">
-                        {t.status === 'pendente' ? 'Iniciar' : 'Concluir'}
-                      </button>
-                    )}
-                  </div>
-                  <p className="mt-2 text-sm font-extrabold text-slate-700">{t.text}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-500">
-                    <span><strong>Profissional:</strong> {prof.name} ({prof.role})</span>
-                    <span><strong>Paciente:</strong> {t.patientName}</span>
-                  </div>
-                  {t.status === 'concluída' && t.result && (
-                    <div className="mt-2">
-                      <button onClick={() => toggleResult(t.id)} className="text-xs font-extrabold text-teal-600 hover:text-teal-700 flex items-center gap-1">
-                        <Search className="h-3.5 w-3.5" /> Consultar resultado
-                      </button>
-                      {openResults.has(t.id) && (
-                        <p className="mt-1.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100">{t.result}</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </PanelShell>
     </div>
   );

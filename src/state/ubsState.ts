@@ -10,6 +10,8 @@ export interface TeamTaskRecord {
   professional: TeamProfessionalId;
   text: string;
   status: TaskStatus;
+  complex?: boolean; // tarefa complexa abre atividade interativa antes de concluir
+  priority?: 'alta' | 'media' | 'baixa';
   result?: string; // preenchido quando concluída
   at: string;
   doneAt?: string;

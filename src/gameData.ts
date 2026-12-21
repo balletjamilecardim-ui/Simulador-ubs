@@ -76,7 +76,7 @@ export const CASES: ClinicalCase[] = [
     needsReturn: true,
     followUp: 'Retorno em 7 dias para reavaliar PA e adesão; incluir no grupo de hipertensos da UBS.',
     teamTasks: [
-      { professional: 'acs', task: 'Organizar caixa de remédios e visita domiciliar para adesão ao tratamento' },
+      { professional: 'acs', task: 'Organizar caixa de remédios e visita domiciliar para adesão ao tratamento', complex: true },
       { professional: 'enfermeiro', task: 'Aferir PA nas consultas de enfermagem e reavaliar adesão' },
     ],
   },
@@ -116,7 +116,7 @@ export const CASES: ClinicalCase[] = [
     keyPhysical: [1, 8],
     needsReturn: false,
     teamTasks: [
-      { professional: 'acs', task: 'Busca ativa de casos febris na rua e mutirão de limpeza dos focos' },
+      { professional: 'acs', task: 'Busca ativa de casos febris na rua e mutirão de limpeza dos focos', complex: true },
     ],
 
     susForm: {
@@ -268,8 +268,8 @@ export const CASES: ClinicalCase[] = [
     needsReturn: true,
     followUp: 'Retorno em 15 dias com plano terapêutico; acompanhamento conjunto com CAPS/CRAS.',
     teamTasks: [
-      { professional: 'acs', task: 'Acompanhamento domiciliar semanal e apoio ao plano de segurança' },
-      { professional: 'mental', task: 'Matriciamento do caso na eMulti/CAPS e construção do plano terapêutico' },
+      { professional: 'acs', task: 'Acompanhamento domiciliar semanal e apoio ao plano de segurança', complex: true },
+      { professional: 'mental', task: 'Matriciamento do caso na eMulti/CAPS e construção do plano terapêutico', complex: true },
     ],
 
     susForm: {
@@ -345,9 +345,9 @@ export const CASES: ClinicalCase[] = [
     needsReturn: true,
     followUp: 'Retorno quinzenal para TDO e controle de contatos; acompanhamento até alta do RIPE.',
     teamTasks: [
-      { professional: 'acs', task: 'TDO quinzenal e investigação dos 5 contatos domiciliares (neto de 4 anos prioritário)' },
+      { professional: 'acs', task: 'TDO quinzenal e investigação dos 5 contatos domiciliares (neto de 4 anos prioritário)', complex: true },
       { professional: 'enfermeiro', task: 'Acompanhamento de efeitos adversos do RIPE nas consultas de enfermagem' },
-      { professional: 'tecnico', task: 'Coleta de escarro para controle de cura mensal' },
+      { professional: 'tecnico', task: 'Coleta de escarro para controle de cura mensal', complex: true },
     ],
 
     susForm: {
